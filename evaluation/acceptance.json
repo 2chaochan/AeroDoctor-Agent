@@ -1,0 +1,30 @@
+{
+  "scenario": "oil_temperature",
+  "backend_tested": "scripted_replay_with_real_source_retrieval",
+  "demo_task_id": "T-27f3c5a3ab26",
+  "demo_statuses": [
+    "WAITING_FEEDBACK",
+    "WAITING_FEEDBACK",
+    "REVIEW_PENDING",
+    "CLOSED"
+  ],
+  "simulated": true,
+  "real_data_task_id": "T-cc4e20f2390d",
+  "real_data_samples": 8622,
+  "real_data_mode": "PARTIAL_DATA",
+  "real_data_statistical_flag": false,
+  "unpaired_comparison": "INCONCLUSIVE",
+  "manual_chunks": 816,
+  "maintenance_cases": 6169,
+  "retrieval": "lexical_tfidf",
+  "live_probe_status": "FAILED_SAFE",
+  "live_probe_error": "Ollama unavailable; start service and import model, or use --backend replay",
+  "live_model_quality_validated": false,
+  "tests": "See runtime/test-results.xml; 22 project acceptance tests",
+  "limitations": [
+    "Synthetic replay is not real maintenance validation",
+    "No verified historical before/after pairing",
+    "BGE-M3/FAISS not integrated",
+    "Qwen inference not exercised without Ollama service"
+  ]
+}

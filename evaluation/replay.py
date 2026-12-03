@@ -1,0 +1,47 @@
+"""Explicit scripted model double for reproducible harness acceptance, not LLM inference."""
+import json
+
+class ReplayClient:
+    def chat(self,role,messages,tools):
+        prompt=json.loads(messages[1]["content"])
+        seen={m["tool_name"]:json.loads(m["content"]) for m in messages if m["role"]=="tool"}
+        def call(tool,**args):
+            return {"role":"assistant","content":"","tool_calls":[{"function":{"name":tool,"arguments":args}}]}
+        def final(value):return {"role":"assistant","content":json.dumps(value,ensure_ascii=False)}
+        if role=="verifier":return final({"approved":True,"issues":[]})
+        if role=="decision":
+            if "load_skill" not in seen:return call("load_skill",name="engine-temperature")
+            if "run_subagent" not in seen:return call("run_subagent",role="diagnosis")
+            if not seen["run_subagent"]["ok"]:raise ValueError(seen["run_subagent"]["error"])
+            report=seen["run_subagent"]["result"]
+            if "request_human_feedback" not in seen:
+                return call("request_human_feedback",question="；".join(report["pending_checks"]))
+            return final(report)
+        for name in ["query_sensor_data","analyze_sensor_data","search_manual","search_fault_cases"]:
+            if name not in seen:
+                if name=="query_sensor_data":return call(name,case_id=prompt["case_id"],channels=prompt["channels"])
+                if name=="analyze_sensor_data":
+                    if not seen["query_sensor_data"]["ok"]:raise ValueError("Replay sensor query failed")
+                    return call(name,data_ref=seen["query_sensor_data"]["result"]["evidence_id"])
+                return call(name,query="oil temperature lubrication cooling" if name=="search_manual" else "OIL TEMP")
+        if any(not result["ok"] for result in seen.values()):raise ValueError("Replay tool failed")
+        evidence=[]
+        for name in ["analyze_sensor_data","search_manual","search_fault_cases"]:
+            value=seen[name]["result"];evidence.extend(value if isinstance(value,list) else [value])
+        ids=[e["evidence_id"] for e in evidence]
+        analysis=seen["analyze_sensor_data"]["result"]
+        manual_ids=[e["evidence_id"] for e in evidence if e["source_type"]=="manual"]
+        checks={c for e in prompt.get("feedback",[]) for c in e["content"].get("completed_checks",[])}
+        feedback_ids=[e["evidence_id"] for e in prompt.get("feedback",[])]
+        flag=analysis["content"]["statistical_flag"]
+        summary=("当前片段检出预设的相对油温上升统计模式。" if flag else
+                 "当前数据未检出预设统计模式，或有效数据不足；不能据此排除故障。")
+        hypotheses=[{"description":"润滑与散热相关因素仍待专业检查，通用资料不能确认当前部件故障。",
+                     "status":"unconfirmed","evidence_ids":[analysis["evidence_id"],*manual_ids[:1]]}]
+        pending=["请补充专业人员对润滑与冷却系统的检查结果。"]
+        if "measurement_normal" not in checks:
+            hypotheses.append({"description":"温度测量可靠性尚待核实。","status":"unconfirmed","evidence_ids":manual_ids[:1]})
+            pending.insert(0,"请补充温度测量可靠性的专业检查结果。")
+        else:
+            summary+="用户报告测量装置正常，测量相关假设已降低优先级；其他原因仍未确认。"
+        return final({"summary":summary,"hypotheses":hypotheses,"pending_checks":pending,"evidence_ids":ids+feedback_ids})

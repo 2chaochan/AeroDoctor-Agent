@@ -1,4 +1,6 @@
-# 当前工程骨架与 python app.py --check 仅使用 Python 3.11+ 标准库。
-# 后续接入功能后再确定版本与锁定依赖；本次未安装任何包。
-# 计划：数据处理 numpy/pandas/pyarrow；Embedding torch/sentence-transformers；
-# 向量索引 faiss-cpu；Skill frontmatter PyYAML；评测 pytest。
+# Runtime for the lightweight CLI and source SkillLoader.
+PyYAML>=6.0,<7
+# Real NGAFID array extraction (not needed for the simulated replay).
+numpy>=1.26,<3
+# Development checks.
+pytest>=8,<10

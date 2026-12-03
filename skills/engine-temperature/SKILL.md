@@ -1,27 +1,29 @@
 ---
 name: engine-temperature
-description: 在 AeroDoctor 诊断任务涉及发动机温度分析时，组织传感器证据、手册检索与历史案例匹配。
+description: 分析发动机滑油温度趋势，收集来源明确的证据并在人工反馈后继续排查。
 ---
 
-# 发动机温度分析
+# 滑油温度辅助排查
 
-状态：接口草案。对应工具与 Skill 加载器尚未实现，当前不能执行诊断。
+当前只启用 oil_temperature 场景。其他温度通道、结构故障和部件确诊不在此 MVP 范围内。
 
-## 输入
+## 证据收集
 
-- 用户故障描述、适用机型与发动机信息。
-- 温度相关字段、时间戳、单位及可获得的运行工况。
-- 已有检查结果与历史维修线索。
+- 使用 query_sensor_data 查询当前 case_id 的 E1 OilT、E1 OilP、E1 RPM、OAT、IAS。
+- 将查询返回的 evidence_id 传给 analyze_sensor_data；不要传文件路径。
+- search_manual 使用英语关键词检索 FAA 原文，保留章节、PDF 页码、原文与来源。
+- search_fault_cases 按故障描述检索 MaintNet，仅作为外部历史经验，不能当成当前航班真实维修记录。
+- 无有效结果时修改检索词或明确证据不足；不得补造结果。
 
-## 预期流程
+## 推理与反馈
 
-1. 检查输入字段、单位、时间范围和缺失情况；不足时输出缺失信息。
-2. 通过 `tools/sensor_query.py` 查询观测，通过 `tools/anomaly_analysis.py` 提取异常证据。
-3. 通过 `tools/manual_retrieval.py` 与 `tools/case_retrieval.py` 检索资料及相似案例。
-4. 区分已观测事实与候选原因，给出下一步检查需求，并交给校验 Agent。
+统计阈值是探索性相对变化检测，不是机型运行限制。传感器趋势不能直接确认某个部件失效。
+区分当前观测、通用知识、历史经验和用户报告；仅输出未确认候选原因。
+收到用户检查反馈后更新候选原因与待核实事项，不把未检查项目视为正常。
+完成测量可靠性检查的用户报告可降低该假设优先级，但不独立证明其他原因。
 
-## 输出约定
+## 输出
 
-返回异常证据、候选原因及各自依据、资料来源、待确认事项和建议检查项。
-不得编造阈值、机型适用性、工具结果或复检结果。缺少适用资料时明确标记证据不足。
-复检反馈由 `tools/state_comparison.py` 提供；本 Skill 不直接执行实际维修操作。
+只返回约定 JSON：summary、hypotheses、pending_checks、evidence_ids。
+每个假设必须引用工具实际返回的证据 ID，status 必须为 unconfirmed。
+复检与闭环状态由 Harness 管理，Skill 不执行维修、不声明维修有效或适航放行。

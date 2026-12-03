@@ -1,4 +1,7 @@
-"""手册检索工具：待接入 FAA TXT 与带来源的检索结果。
+"""FAA retrieval facade; originals, document pages and offsets stay attached."""
+from rag.retriever import Retriever
+from functools import lru_cache
 
-当前为工程骨架，尚未实现运行逻辑。
-"""
+@lru_cache(maxsize=4)
+def manual_retriever(root):
+    return Retriever(root/"data/processed/manual_chunks.jsonl")

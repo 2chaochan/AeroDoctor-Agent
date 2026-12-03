@@ -1,4 +1,7 @@
-"""维修案例检索工具：待接入 MaintNet。
+"""External historical experience; no implicit link to the current flight."""
+from rag.retriever import Retriever
+from functools import lru_cache
 
-当前为工程骨架，尚未实现运行逻辑。
-"""
+@lru_cache(maxsize=4)
+def case_retriever(root):
+    return Retriever(root/"data/processed/maintenance_cases.jsonl")

@@ -10,3 +10,5 @@
 - Python、Git、Ollama：原发布方安装包，仅归档，未在本次操作中安装。
 
 本项目的 LICENSE 尚待项目所有者选择，不替代上述资源各自的使用条件。
+
+本轮 Harness 适配 learn-claude-code s01–s08 的机制；SkillLoader 类直接来自 s07。上游固定 commit 为 448c75bb596917ad196cc1fb7558f459c5c50fdd，MIT 全文另存在 harness/UPSTREAM_LICENSE。未复制 NGAFID 参考仓库的 GPL 业务代码。

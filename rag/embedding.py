@@ -1,4 +1,9 @@
-"""Embedding：待加载 models/bge-m3 中的 BGE-M3。
+"""Small reproducible lexical baseline; explicitly not a BGE semantic encoder."""
+import re
+from collections import Counter
 
-当前为工程骨架，尚未实现运行逻辑。
-"""
+def tokens(text):
+    return re.findall(r"[a-z][a-z0-9]+", text.lower())
+
+def counts(text):
+    return Counter(tokens(text))
