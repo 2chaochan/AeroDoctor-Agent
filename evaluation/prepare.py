@@ -13,18 +13,29 @@ def prepare_demo(root):
     out = root / "data/processed/sensors"
     out.mkdir(parents=True,exist_ok=True)
     records = {}
-    for key, rise in [("SIM-OIL-BEFORE",45), ("SIM-OIL-AFTER",2), ("SIM-OIL-PERSIST",43)]:
-        name = key + ".csv"
-        with (out/name).open("w",newline="",encoding="utf-8") as f:
-            w=csv.DictWriter(f,fieldnames=["timestep",*ACTIVE_CHANNELS]);w.writeheader()
-            for t in range(180):
-                w.writerow({"timestep":t,"E1 OilT":180+rise*t/179+math.sin(t/7),
-                    "E1 OilP":65+math.sin(t/9),"E1 RPM":2400+8*math.sin(t/8),"OAT":20,"IAS":100})
-        records[key]={"path":"data/processed/sensors/"+name,"simulated":True,
-            "units":"demo_F_psi_rpm_C_knots","comparison_group":"synthetic-oil-v1",
-            "channel_units":{"E1 OilT":"degF","E1 OilP":"psi","E1 RPM":"rpm","OAT":"degC","IAS":"knots"},
-            "provenance":"Generated synthetic trace; not an NGAFID flight or aircraft maintenance result."}
-    registry={"cases":{"SIM-OIL":{"before_ref":"SIM-OIL-BEFORE","simulated":True}},"records":records}
+    groups = {
+        "SIM-OIL": ("oil_temperature", "模拟滑油温度趋势", [("BEFORE",45,0,8),("AFTER",2,0,8),("PERSIST",43,0,8)]),
+        "SIM-PRESSURE": ("oil_pressure", "模拟滑油压力下降", [("BEFORE",0,-35,8),("AFTER",0,-1,8),("PERSIST",0,-33,8)]),
+        "SIM-RPM": ("engine_speed", "模拟发动机转速波动", [("BEFORE",0,0,220),("AFTER",0,0,8),("PERSIST",0,0,210)]),
+    }
+    cases = {}
+    for case_id, (scenario_id, description, variants) in groups.items():
+        cases[case_id]={"before_ref":case_id+"-BEFORE","simulated":True,
+                        "scenario_id":scenario_id,"description":description}
+        for suffix, thermal_rise, pressure_change, rpm_amplitude in variants:
+            key=case_id+"-"+suffix
+            name=key+".csv"
+            with (out/name).open("w",newline="",encoding="utf-8") as f:
+                w=csv.DictWriter(f,fieldnames=["timestep",*ACTIVE_CHANNELS]);w.writeheader()
+                for t in range(180):
+                    w.writerow({"timestep":t,"E1 OilT":180+thermal_rise*t/179+math.sin(t/7),
+                        "E1 OilP":65+pressure_change*t/179+math.sin(t/9),
+                        "E1 RPM":2400+rpm_amplitude*math.sin(t/8),"OAT":20,"IAS":100})
+            records[key]={"path":"data/processed/sensors/"+name,"simulated":True,
+                "units":"demo_F_psi_rpm_C_knots","comparison_group":"synthetic-"+scenario_id+"-v1",
+                "channel_units":{"E1 OilT":"degF","E1 OilP":"psi","E1 RPM":"rpm","OAT":"degC","IAS":"knots"},
+                "provenance":"Generated synthetic trace; not an NGAFID flight or aircraft maintenance result."}
+    registry={"cases":cases,"records":records}
     p=root/"data/processed/case_registry.json"
     if p.exists():
         old=json.loads(p.read_text(encoding="utf-8"))

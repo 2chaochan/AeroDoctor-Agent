@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "task_id": "T-1b70d535a8ef",
+  "model": "aerodoctor-qwen",
+  "skill_id": "engine-speed",
+  "scenario_id": "engine_speed",
+  "llm_backend": "ollama",
+  "retrieval": "bge_m3_faiss",
+  "embedding_model": "BAAI/bge-m3",
+  "embedding_device": "cpu",
+  "embedding_dimension": 1024,
+  "query_vector_norm": 0.9999999403953552,
+  "sensor_data": "explicitly synthetic",
+  "human_feedback": "preset simulated reports plus explicit confirmation",
+  "stages": [
+    {
+      "stage": "diagnosis",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "human_feedback_and_resume",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "persistent_anomaly_returns_to_diagnosis",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "post_action_comparison",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "stage": "human_confirmation",
+      "status": "CLOSED"
+    }
+  ],
+  "diagnostic_rounds": 3,
+  "llm_calls": 23,
+  "model_roles": [
+    "decision",
+    "diagnosis",
+    "verifier"
+  ],
+  "prompt_tokens": 63747,
+  "generated_tokens": 4437,
+  "elapsed_seconds": 118.25,
+  "manual_vectors": 816,
+  "case_vectors": 6169,
+  "retrieved_evidence": 6,
+  "cross_language_hits": [
+    {
+      "id": "FAA-p430-2000",
+      "pdf_page": 430,
+      "chapter": "Chapter 10: Engine Maintenance & Operation",
+      "score": 0.64663
+    },
+    {
+      "id": "FAA-p404-2000",
+      "pdf_page": 404,
+      "chapter": "Chapter 10: Engine Maintenance & Operation",
+      "score": 0.63338
+    },
+    {
+      "id": "FAA-p411-3000",
+      "pdf_page": 411,
+      "chapter": "Chapter 10: Engine Maintenance & Operation",
+      "score": 0.63066
+    }
+  ],
+  "cross_language_query": "发动机转速稳定性异常的原理与检查",
+  "assessment": "NOT_REDETECTED",
+  "state_file": "runtime/tasks/T-1b70d535a8ef.json",
+  "tool_trace": "runtime/traces/T-1b70d535a8ef.jsonl",
+  "llm_trace": "runtime/traces/T-1b70d535a8ef.llm.jsonl",
+  "limits": [
+    "Not a real maintenance validation",
+    "No verified historical before/after pairing",
+    "No diagnostic accuracy claimed"
+  ],
+  "regression_tests": {
+    "tests": 58,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "report": "runtime/test-results.xml"
+  },
+  "terminal_routing_check": {
+    "prompt": "用模拟转速数据排查发动机转速波动",
+    "intent": {
+      "action": "start",
+      "after_ref": "",
+      "case_id": "SIM-RPM",
+      "measurement_normal": false,
+      "message": "已启动模拟发动机转速波动排查任务。请提供具体的转速数据或传感器读数以便分析。",
+      "skill_id": "engine-speed"
+    }
+  },
+  "terminal_routing_check_scope": "Read-only Qwen parsing; task execution validated separately by this report."
+}

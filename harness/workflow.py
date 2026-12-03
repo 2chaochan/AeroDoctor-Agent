@@ -1,4 +1,4 @@
-"""Fixed business stages around dynamic s01-style tool loops; one scenario only."""
+"""Shared business stages around dynamic tool loops and registered Skill profiles."""
 import json
 import os
 from dataclasses import asdict
@@ -9,6 +9,7 @@ from .tool_registry import ToolRegistry
 from .subagent import run_subagent
 from .agent_loop import agent_loop
 from .context import model_view
+from .scenarios import load_scenarios
 from agents.decision import SYSTEM
 from agents.verifier import check_report
 from tools.sensor_query import SensorCatalog
@@ -26,7 +27,8 @@ class Workflow:
         self.backend=backend
         self.runtime=runtime or root/"runtime"
         self.store=TaskStore(self.runtime/"tasks")
-        self.profile=json.loads((root/"config/oil_temperature.json").read_text(encoding="utf-8"))
+        self.profiles=load_scenarios(root)
+        self.profile=self.profiles["oil_temperature"]  # Backward-compatible default for callers inspecting it.
         self.catalog=SensorCatalog(root)
         self.skills=SkillLoader(root/"skills")
         self.observer=None
@@ -44,20 +46,27 @@ class Workflow:
         self.store.save(task)
         return e
 
-    def start(self,case_id,question):
+    def profile_for(self,task):
+        return self.profiles[task.scenario_id]
+
+    def start(self,case_id,question,skill_id=None):
         self.catalog.case(case_id)
         if not question.strip() or len(question)>4000:raise ValueError("Invalid question")
         task=self.store.create(case_id,question,self.backend)
-        if not any(alias in question.lower() for alias in self.profile["aliases"]):
+        matches=[p for p in self.profiles.values() if p["skill_id"]==skill_id] if skill_id else [
+            p for p in self.profiles.values() if any(alias in question.lower() for alias in p["aliases"])]
+        if len(matches)!=1:
             task.transition("UNSUPPORTED")
-            task.error="当前仅支持发动机滑油温度异常，请提供油温问题与案例 ID。"
+            task.error="请明确一个分析主题：滑油温度、滑油压力或发动机转速；也可显式选择 Skill。"
             self.store.save(task)
             return task
+        task.scenario_id=matches[0]["scenario_id"]
         task.mode="SIMULATED_REPLAY" if self.catalog.case(case_id)["simulated"] else "PARTIAL_DATA"
         task.transition("ROUTING");self.store.save(task)
         return self._diagnose(task)
 
     def _registry(self,task,hooks,correction=""):
+        profile=self.profile_for(task)
         registry=ToolRegistry(hooks)
         before_ref=self.catalog.case(task.case_id)["before_ref"]
         record=self.catalog.record(before_ref)
@@ -72,12 +81,12 @@ class Workflow:
         registry.ready=ready
         registry.validate_final=lambda role,result: check_report(task,result) if role in ("diagnosis","decision") else None
         def load_skill(name):
-            if name!=self.profile["skill_id"]:raise ValueError("Skill is not enabled for this MVP")
+            if name!=profile["skill_id"]:raise ValueError("Skill does not match this task's registered scenario")
             loaded.add(name)
             return self.skills.load(name)
         def query(case_id,channels,start=0,end=1000000):
             if case_id!=task.case_id:raise ValueError("Cross-case query blocked")
-            if not set(channels).issubset(self.profile["channels"]):raise ValueError("Unregistered sensor channel")
+            if not set(channels).issubset(profile["channels"]):raise ValueError("Unregistered sensor channel")
             rows=self.catalog.load(before_ref,channels,start,end)
             return self._evidence(task,"sensor_query",before_ref,{"data_ref":before_ref,
                 "channels":channels,"start":start,"end":end,"samples":len(rows),
@@ -88,16 +97,16 @@ class Workflow:
             if e["source_type"]!="sensor_query" or e["case_id"]!=task.case_id:
                 raise ValueError("Analysis requires a current-case query evidence ID")
             c=e["content"]
-            if not set(self.profile["channels"]).issubset(c["channels"]):raise ValueError("Query all profile channels first")
+            if not set(profile["channels"]).issubset(c["channels"]):raise ValueError("Query all profile channels first")
             rows=self.catalog.load(c["data_ref"],c["channels"],c["start"],c["end"])
-            return self._evidence(task,"sensor_analysis",before_ref,summarize(rows,self.profile),record["simulated"],True)
+            return self._evidence(task,"sensor_analysis",before_ref,summarize(rows,profile),record["simulated"],True)
         def search(kind,query,top_k=3):
             retriever=manual_retriever(self.root) if kind=="manual" else case_retriever(self.root)
             hits=retriever.search(query,top_k)
             return [self._evidence(task,kind,h["id"],h) for h in hits]
         def diagnose(role):
             nonlocal diagnosis_finished
-            if self.profile["skill_id"] not in loaded:raise ValueError("Load the registered Skill first")
+            if profile["skill_id"] not in loaded:raise ValueError("Load the registered Skill first")
             prior_ids=task.report.get("evidence_ids",[])
             prior_evidence=[]
             for eid in prior_ids:
@@ -108,7 +117,8 @@ class Workflow:
                 item={**item,"content":content}
                 prior_evidence.append(item)
             result=run_subagent(role,self.client,{"case_id":task.case_id,"question":task.question,"mode":task.mode,
-                "skill":self.skills.load(self.profile["skill_id"]),"channels":self.profile["channels"],
+                "skill":self.skills.load(profile["skill_id"]),"skill_id":profile["skill_id"],
+                "analysis_profile":profile,"channels":profile["channels"],
                 "verification_feedback":correction,
                 "previous_report":{k:task.report[k] for k in ("summary","hypotheses","pending_checks","evidence_ids") if k in task.report},
                 "prior_evidence":prior_evidence,
@@ -120,13 +130,13 @@ class Workflow:
             feedback_requested=True
             task.report["feedback_question"]=question
             return {"waiting_for_human":True,"question":question}
-        registry.register("load_skill","Load full instructions for the selected Skill",{"name":STRING},load_skill)
+        registry.register("load_skill","Load full instructions for the selected Skill",{"name":{**STRING,"enum":[profile["skill_id"]]}},load_skill)
         registry.register("run_subagent","Delegate diagnosis with isolated context",
                           {"role":{"type":"string","enum":["diagnosis"]}},diagnose)
         registry.register("request_human_feedback","Record the question to ask after report verification",
                           {"question":STRING},request_feedback)
         registry.register("query_sensor_data","Query current-case sensor channels; row window is half-open",
-            {"case_id":STRING,"channels":{"type":"array","maxItems":5,"items":STRING},
+            {"case_id":{**STRING,"enum":[task.case_id]},"channels":{"type":"array","maxItems":5,"items":{**STRING,"enum":profile["channels"]}},
              "start":{"type":"integer","minimum":0,"maximum":1000000},
              "end":{"type":"integer","minimum":1,"maximum":1000000}},query,["case_id","channels"])
         registry.register("analyze_sensor_data","Compute trend from the query result evidence_id (E0001 etc.), not the source data_ref",
@@ -148,12 +158,14 @@ class Workflow:
             for attempt in range(2):
                 registry=self._registry(task,hooks,correction)
                 report=agent_loop(self.client,"decision",SYSTEM,json.dumps({"case_id":task.case_id,
+                    "skill_id":self.profile_for(task)["skill_id"],"scenario":self.profile_for(task)["title"],
                     "question":task.question,"round":task.rounds,"verification_feedback":correction,"feedback":model_view([e for e in task.evidence
                     if e["source_type"]=="human_feedback"])},ensure_ascii=False),registry,hooks)
                 task.transition("VERIFYING");self.store.save(task)
                 try:
                     check_report(task,report)
-                    verdict=run_subagent("verifier",self.client,{"report":report,"mode":task.mode,"evidence":
+                    verdict=run_subagent("verifier",self.client,{"report":report,"mode":task.mode,
+                        "analysis_profile":self.profile_for(task),"evidence":
                         [task.get_evidence(eid) for eid in report["evidence_ids"]]},registry,hooks)
                     if verdict.get("approved") is not True or verdict.get("issues") != []:
                         raise ValueError("Semantic verification rejected report: "+str(verdict))
@@ -198,7 +210,7 @@ class Workflow:
         task.transition("ASSESSING");self.store.save(task)
         try:
             before=self.catalog.case(task.case_id)["before_ref"]
-            comparison=compare_states(self.catalog,before,after_ref,self.profile)
+            comparison=compare_states(self.catalog,before,after_ref,self.profile_for(task))
             e=self._evidence(task,"state_comparison",before+" -> "+after_ref,comparison,
                 self.catalog.record(before)["simulated"],True)
             task.report["assessment"]=e

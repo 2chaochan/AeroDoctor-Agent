@@ -5,7 +5,7 @@ description: 分析发动机滑油温度趋势，收集来源明确的证据并�
 
 # 滑油温度辅助排查
 
-当前只启用 oil_temperature 场景。其他温度通道、结构故障和部件确诊不在此 MVP 范围内。
+本 Skill 对应 oil_temperature 场景。滑油压力和转速问题分别由 oil-pressure、engine-speed 处理；本 Skill 不覆盖结构故障或部件确诊。
 
 ## 证据收集
 

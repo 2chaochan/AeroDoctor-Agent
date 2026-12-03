@@ -1,12 +1,45 @@
 {
   "scenario_id": "oil_temperature",
   "skill_id": "engine-temperature",
-  "aliases": ["滑油温", "油温", "oil temperature", "oil temp"],
-  "channels": ["E1 OilT", "E1 OilP", "E1 RPM", "OAT", "IAS"],
+  "aliases": [
+    "滑油温",
+    "油温",
+    "oil temperature",
+    "oil temp"
+  ],
+  "channels": [
+    "E1 OilT",
+    "E1 OilP",
+    "E1 RPM",
+    "OAT",
+    "IAS"
+  ],
   "profile": "relative_thermal_rise",
+  "title": "滑油温度趋势",
+  "metric": {
+    "channel": "E1 OilT",
+    "statistic": "thirds_delta",
+    "direction": "above",
+    "threshold": 20,
+    "key": "oil_temperature_delta",
+    "prefix": "oil_temperature"
+  },
+  "selection": {
+    "E1 RPM": {
+      "min": 1800
+    },
+    "IAS": {
+      "min": 50
+    }
+  },
   "minimum_samples": 30,
   "max_missing_fraction": 0.05,
   "relative_rise": 20,
   "threshold_meaning": "Exploratory first/last-third delta in native units; not an aircraft operating limit.",
-  "operating_tolerances": {"E1 RPM": 150, "OAT": 5, "IAS": 15}
+  "operating_tolerances": {
+    "E1 RPM": 150,
+    "OAT": 5,
+    "IAS": 15
+  },
+  "retrieval_query": "engine oil temperature lubrication cooling"
 }

@@ -1,6 +1,6 @@
 # AeroDoctor · agent-harness
 
-基于 learn-claude-code 的轻量航空发动机辅助排障 Harness。当前仅启用**滑油温度异常**：证据收集 → 候选原因 → 校验 → 人工反馈与恢复 → 复检比较 → 人工确认。
+基于 learn-claude-code 的轻量航空发动机辅助排障 Harness。已启用**滑油温度、滑油压力、发动机转速**三个 Skill，共用证据收集 → 候选原因 → 校验 → 人工反馈与恢复 → 复检比较 → 人工确认的流程。
 
 ## 快速运行
 
@@ -37,7 +37,19 @@
 你 > 确认关闭本次任务
 ```
 
-同一终端保留当前任务与近期对话。普通问句用于解释报告，不会自动记成已完成的检查。没有指定数据时先询问案例；复检需要你明确提供已注册记录；关闭任务必须由你明确确认。当前仍只支持滑油温度这一场景。
+同一终端保留当前任务与近期对话。普通问句用于解释报告，不会自动记成已完成的检查。没有指定数据时先询问案例；复检需要你明确提供已注册记录；关闭任务必须由你明确确认。终端由 Qwen 根据 Skill 目录选择分析主题，主题不明确时先澄清。
+
+三个 Skill 均可直接用自然语言启动：
+
+| Skill | 示例 Prompt | 配套模拟案例 | 工具提供的探索性指标 |
+| --- | --- | --- | --- |
+| engine-temperature | 用模拟数据分析发动机滑油温度异常 | SIM-OIL | 油温后段均值减前段均值 |
+| oil-pressure | 用模拟滑油压力数据分析油压持续下降 | SIM-PRESSURE | 油压后段均值减前段均值 |
+| engine-speed | 用模拟转速数据排查发动机转速波动 | SIM-RPM | RPM 总体标准差除以均值绝对值 |
+
+指标、通道、工况筛选和分析阈值由 `config/*.json` 注册；统计指标不映射成固定故障结论。主控使用任务的 skill_id 加载专业说明，三个主题没有各自独立的 Agent Loop 或状态机。当前一次任务选择一个主分析主题，可用 /new 切换主题；已保存任务恢复时使用原来的场景配置。
+
+每组模拟案例都有 BEFORE、AFTER、PERSIST 记录。AFTER 是预设较稳定的模拟记录，PERSIST 用于验证异常仍在时回到诊断，不能用于宣称真实维修有效。
 
 常用辅助命令：`/cases` 查看案例，`/status` 查看当前状态，`/evidence E0002` 查看原始证据，`/resume T-...` 恢复指定任务，`/new` 新任务，`/exit` 保存退出。退出不会自动关闭任务，下次启动会恢复上次终端会话。
 
@@ -112,7 +124,20 @@ harness 是执行核心；agents 仅定义角色及校验；tools 是领域函�
 
 data/raw 保留原始资源，processed 保存可重建索引、CSV 和隔离评测标签。模型、安装包、参考仓库、大文件与 runtime 不进入 Git。
 
-仅 engine-temperature Skill 已启用，其他两个 Skill 保留草案。当前提供命令行入口、向量 RAG 和真实本地模型；未加入 Web UI、实际维修执行或其他故障场景。项目许可证待所有者选择，第三方资源遵循原始许可。
+三个 Skill 均已接入工具、向量 RAG、本地 Qwen 和复检流程。压力下降和转速波动的闭环实测分别记录在 `evaluation/oil_pressure_acceptance.json`、`evaluation/engine_speed_acceptance.json`。
+
+真实数据覆盖仍有限：本地 2days 子集的 `oil leak/pressure issue` 标签计数为 0，`engine idle/rpm issue` 为 162；有传感器字段并不代表有已验证的对应故障。现已提取的真实航班仍是 NGAFID-15242，没有可信前后配对、单位未审核，因此只能做部分数据分析，不能声称两个新 Skill 已完成真实维修验证。RPM 默认工况筛选偏向飞行中窗口，不覆盖怠速故障验证。
+
+当前提供命令行入口、向量 RAG 和真实本地模型；未加入 Web UI、实际维修执行或上述范围外的其他场景。项目许可证待所有者选择，第三方资源遵循原始许可。
+
+分别复测两个新 Skill：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --skill oil-pressure --persistent
+.\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --skill engine-speed --persistent
+```
+
+模型原生工具调用若停在无效报告上，Harness 会使用同一模型的结构化工具选择接口，让模型继续选择已注册工具。权限、参数、证据校验不变，工具顺序和候选原因仍由模型决定；不会用脚本结果替代模型输出。
 
 ## 环境重建
 

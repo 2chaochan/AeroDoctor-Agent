@@ -26,6 +26,7 @@ class Task:
     history: list = field(default_factory=list)
     rounds: int = 0
     error: str = ""
+    scenario_id: str = "oil_temperature"
 
     def transition(self, status):
         if status not in TRANSITIONS.get(self.status, set()):

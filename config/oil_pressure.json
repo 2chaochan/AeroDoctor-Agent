@@ -1,0 +1,45 @@
+{
+  "scenario_id": "oil_pressure",
+  "skill_id": "oil-pressure",
+  "title": "滑油压力趋势",
+  "aliases": [
+    "滑油压力",
+    "油压",
+    "oil pressure",
+    "oil-pressure"
+  ],
+  "channels": [
+    "E1 OilP",
+    "E1 OilT",
+    "E1 RPM",
+    "OAT",
+    "IAS"
+  ],
+  "profile": "relative_pressure_drop",
+  "metric": {
+    "channel": "E1 OilP",
+    "statistic": "thirds_delta",
+    "direction": "below",
+    "threshold": -12,
+    "key": "oil_pressure_delta",
+    "prefix": "oil_pressure"
+  },
+  "selection": {
+    "E1 RPM": {
+      "min": 1800
+    },
+    "IAS": {
+      "min": 50
+    }
+  },
+  "minimum_samples": 30,
+  "max_missing_fraction": 0.05,
+  "threshold_meaning": "Exploratory last-third minus first-third pressure change in native units; -12 is a demo analysis setting, not an aircraft pressure limit.",
+  "operating_tolerances": {
+    "E1 RPM": 150,
+    "E1 OilT": 20,
+    "OAT": 5,
+    "IAS": 15
+  },
+  "retrieval_query": "engine oil pressure lubrication pump pressure gauge"
+}

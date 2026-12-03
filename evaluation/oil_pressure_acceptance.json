@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "task_id": "T-068cdf595f86",
+  "model": "aerodoctor-qwen",
+  "skill_id": "oil-pressure",
+  "scenario_id": "oil_pressure",
+  "llm_backend": "ollama",
+  "retrieval": "bge_m3_faiss",
+  "embedding_model": "BAAI/bge-m3",
+  "embedding_device": "cpu",
+  "embedding_dimension": 1024,
+  "query_vector_norm": 1.0,
+  "sensor_data": "explicitly synthetic",
+  "human_feedback": "preset simulated reports plus explicit confirmation",
+  "stages": [
+    {
+      "stage": "diagnosis",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "human_feedback_and_resume",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "persistent_anomaly_returns_to_diagnosis",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "post_action_comparison",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "stage": "human_confirmation",
+      "status": "CLOSED"
+    }
+  ],
+  "diagnostic_rounds": 3,
+  "llm_calls": 24,
+  "model_roles": [
+    "decision",
+    "diagnosis",
+    "verifier"
+  ],
+  "prompt_tokens": 61645,
+  "generated_tokens": 4132,
+  "elapsed_seconds": 136.85,
+  "manual_vectors": 816,
+  "case_vectors": 6169,
+  "retrieved_evidence": 6,
+  "cross_language_hits": [
+    {
+      "id": "FAA-p430-2000",
+      "pdf_page": 430,
+      "chapter": "Chapter 10: Engine Maintenance & Operation",
+      "score": 0.59235
+    },
+    {
+      "id": "FAA-p265-0",
+      "pdf_page": 265,
+      "chapter": "Chapter 6: Lubrication & Cooling Systems",
+      "score": 0.5921
+    },
+    {
+      "id": "FAA-p262-1000",
+      "pdf_page": 262,
+      "chapter": "Chapter 6: Lubrication & Cooling Systems",
+      "score": 0.59201
+    }
+  ],
+  "cross_language_query": "滑油压力趋势异常的原理与检查",
+  "assessment": "NOT_REDETECTED",
+  "state_file": "runtime/tasks/T-068cdf595f86.json",
+  "tool_trace": "runtime/traces/T-068cdf595f86.jsonl",
+  "llm_trace": "runtime/traces/T-068cdf595f86.llm.jsonl",
+  "limits": [
+    "Not a real maintenance validation",
+    "No verified historical before/after pairing",
+    "No diagnostic accuracy claimed"
+  ],
+  "regression_tests": {
+    "tests": 58,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "report": "runtime/test-results.xml"
+  },
+  "terminal_routing_check": {
+    "prompt": "用模拟滑油压力数据分析油压持续下降",
+    "intent": {
+      "action": "start",
+      "after_ref": "",
+      "case_id": "SIM-PRESSURE",
+      "measurement_normal": false,
+      "message": "已启动模拟滑油压力下降分析任务。请提供具体的传感器读数或检查反馈。",
+      "skill_id": "oil-pressure"
+    }
+  },
+  "terminal_routing_check_scope": "Read-only Qwen parsing; task execution validated separately by this report."
+}

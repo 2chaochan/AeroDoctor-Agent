@@ -7,6 +7,19 @@ import urllib.error
 from pathlib import Path
 
 class OllamaClient:
+    def choose_tool(self, role, messages, tools):
+        """Schema-constrained tool selection when native calling stalled on an invalid final draft."""
+        functions=[tool["function"] for tool in tools]
+        schema={"anyOf":[{"type":"object","additionalProperties":False,"required":["name","arguments"],
+            "properties":{"name":{"type":"string","enum":[fn["name"]]},"arguments":fn["parameters"]}}
+            for fn in functions]}
+        response=self.chat(role,messages+[{"role":"user","content":
+            "Select the next evidence-gathering tool. Do not write a final report yet. "
+            "Use actual earlier observations to choose arguments. Allowed tools: "+json.dumps(functions,ensure_ascii=False)}],
+            [],response_schema=schema)
+        choice=json.loads(response["content"])
+        return {"role":"assistant","content":"","tool_calls":[{"function":choice}]}
+
     def __init__(self, model=None, base_url=None, timeout=600, trace_path=None):
         self.model = model or os.getenv("AERODOCTOR_MODEL", "aerodoctor-qwen")
         self.base_url = (base_url or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")

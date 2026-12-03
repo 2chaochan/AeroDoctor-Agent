@@ -30,7 +30,7 @@ def check():
     return bool(missing)
 
 def main():
-    parser=argparse.ArgumentParser(description="AeroDoctor：单场景滑油温度排障闭环")
+    parser=argparse.ArgumentParser(description="AeroDoctor：发动机温度、压力与转速交互排障")
     parser.add_argument("--check",action="store_true")
     sub=parser.add_subparsers(dest="command")
     chat=sub.add_parser("chat",help="启动持续交互的 Harness 终端")
@@ -42,6 +42,7 @@ def main():
     demo.add_argument("--backend",choices=["replay","ollama"],default="ollama")
     start=sub.add_parser("start")
     start.add_argument("--case",required=True);start.add_argument("--message",required=True)
+    start.add_argument("--skill",choices=["engine-temperature","oil-pressure","engine-speed"])
     start.add_argument("--backend",choices=["replay","ollama"],default="ollama")
     for name in ["feedback","assess","confirm","status"]:
         cmd=sub.add_parser(name);cmd.add_argument("task_id")
@@ -98,7 +99,7 @@ def main():
                 "status":task.status,"error":task.error,"report":task.report,
                 "state_file":str(store.path(task.task_id)),"trace_file":str(ROOT/"runtime/traces"/(task.task_id+".jsonl"))})
         return 0 if task.status=="CLOSED" else 1
-    if args.command=="start":task=workflow.start(args.case,args.message)
+    if args.command=="start":task=workflow.start(args.case,args.message,args.skill)
     elif args.command=="feedback":
         task=workflow.feedback(args.task_id,args.text,["measurement_normal"] if args.measurement_normal else [],args.simulated)
     elif args.command=="assess":task=workflow.assess(args.task_id,args.after,args.disposition,args.simulated)

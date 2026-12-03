@@ -1,0 +1,44 @@
+{
+  "scenario_id": "engine_speed",
+  "skill_id": "engine-speed",
+  "title": "发动机转速稳定性",
+  "aliases": [
+    "转速",
+    "rpm",
+    "engine speed",
+    "engine-speed"
+  ],
+  "channels": [
+    "E1 RPM",
+    "E1 OilT",
+    "E1 OilP",
+    "OAT",
+    "IAS"
+  ],
+  "profile": "rpm_stability",
+  "metric": {
+    "channel": "E1 RPM",
+    "statistic": "coefficient_of_variation",
+    "direction": "above",
+    "threshold": 0.04,
+    "key": "rpm_coefficient_of_variation",
+    "prefix": "rpm"
+  },
+  "selection": {
+    "E1 RPM": {
+      "min": 1800
+    },
+    "IAS": {
+      "min": 50
+    }
+  },
+  "minimum_samples": 30,
+  "max_missing_fraction": 0.05,
+  "threshold_meaning": "Exploratory RPM population standard deviation divided by absolute mean; 0.04 is a demo analysis setting, not an overspeed or aircraft operating limit. The configured airborne window does not validate idle-speed faults.",
+  "operating_tolerances": {
+    "E1 OilT": 20,
+    "OAT": 5,
+    "IAS": 15
+  },
+  "retrieval_query": "engine rpm rough running speed fuel ignition"
+}

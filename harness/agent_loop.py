@@ -8,6 +8,7 @@ class BudgetExceeded(RuntimeError):
 def agent_loop(client, role, system, prompt, registry, hooks, max_steps=10):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     final_error = ""
+    structured_tools = False
     for step in range(max_steps):
         compact(messages)
         ready = registry.ready(role)
@@ -15,7 +16,11 @@ def agent_loop(client, role, system, prompt, registry, hooks, max_steps=10):
             messages.append({"role": "user", "content":
                 "Required successful evidence/tool results are now collected. Stop collecting. "
                 "Return only the final JSON object required by your role, citing actual evidence IDs."})
-        response = client.chat(role, messages, [] if ready else registry.schemas(role))
+        tools=[] if ready else registry.schemas(role)
+        if structured_tools and tools and hasattr(client,"choose_tool"):
+            response=client.choose_tool(role,messages,tools)
+        else:
+            response = client.chat(role, messages, tools)
         if not isinstance(response, dict) or response.get("role") != "assistant":
             raise ValueError("Invalid assistant message")
         messages.append(response)
@@ -38,11 +43,17 @@ def agent_loop(client, role, system, prompt, registry, hooks, max_steps=10):
                 registry.validate_final(role, result)
             except ValueError as exc:
                 final_error = str(exc)
+                structured_tools = not ready
+                # Rejected model drafts are not observations. Do not let their invented
+                # citations or claimed tool results anchor the next attempt.
+                messages.pop()
                 messages.append({"role": "user", "content":
                     "Final output rejected: " + final_error +
                     " Correct it using the actual evidence IDs in this conversation. "
                     "Include sensor_analysis, manual and historical_case evidence in evidence_ids; "
-                    "reuse provided prior evidence or call tools if it is missing."})
+                    "reuse provided prior evidence or call tools if it is missing. "
+                    "If no tool observations have been returned, invoke the provided function tools "
+                    "before writing a report. A rejected draft is not evidence that any tool was run."})
                 continue
             return result
         if len(calls) > 8:

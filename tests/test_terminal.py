@@ -18,9 +18,9 @@ class Router:
     def parse(self,text,context):return self.intents.pop(0)
 
 
-def intent(action,case_id="",after_ref="",normal=False):
+def intent(action,case_id="",after_ref="",normal=False,skill_id=""):
     return {"action":action,"case_id":case_id,"after_ref":after_ref,
-            "measurement_normal":normal,"message":""}
+            "measurement_normal":normal,"message":"","skill_id":skill_id}
 
 
 class ConversationalReplay(ReplayClient):
@@ -144,7 +144,7 @@ def test_oil_trend_definition_and_units_are_explicit(terminal):
     result=summarize(rows,terminal.workflow.profile)
     assert 29<result["oil_temperature_delta"]<31
     assert result["oil_temperature_last_third_mean"]-result["oil_temperature_first_third_mean"]==pytest.approx(result["oil_temperature_delta"])
-    assert "NOT mean OilT minus OAT" in result["oil_temperature_delta_definition"]
+    assert "not a difference between different channels" in result["oil_temperature_delta_definition"]
     assert catalog.record("SIM-OIL-BEFORE")["channel_units"]["OAT"]=="degC"
 
 
@@ -154,3 +154,19 @@ def test_negative_confirmation_does_not_close(terminal):
     terminal.handle("已处置，使用 SIM-OIL-AFTER 复检")
     terminal.handle("我不确认关闭任务，先保留")
     assert terminal.current().status=="REVIEW_PENDING"
+
+
+def test_terminal_keeps_selected_pressure_skill_while_asking_for_case(terminal):
+    terminal.router=Router(intent("start",skill_id="oil-pressure"),intent("select_case","SIM-PRESSURE"))
+    terminal.handle("滑油压力持续下降，请分析")
+    assert terminal.current() is None and terminal.session["skill_id"]=="oil-pressure"
+    terminal.handle("使用模拟压力案例")
+    assert terminal.current().scenario_id=="oil_pressure"
+    assert terminal.context()["skill_id"]=="oil-pressure"
+
+
+def test_terminal_routes_rpm_without_temperature_skill(terminal):
+    terminal.router=Router(intent("start","SIM-RPM",skill_id="engine-speed"))
+    terminal.handle("使用模拟转速数据排查转速波动")
+    assert terminal.current().scenario_id=="engine_speed"
+    assert set(terminal.context()["skills"])=={"engine-temperature","oil-pressure","engine-speed"}
