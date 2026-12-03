@@ -1,4 +1,12 @@
 """s08-inspired micro-compaction; full evidence remains in persisted task state."""
+def model_view(value):
+    """Keep random task bookkeeping out of model context; preserve full durable records."""
+    if isinstance(value, dict):
+        return {k: model_view(v) for k, v in value.items() if k != "task_id"}
+    if isinstance(value, list):
+        return [model_view(v) for v in value]
+    return value
+
 def compact(messages, limit=24000, keep=6):
     if sum(len(str(m)) for m in messages) <= limit:
         return

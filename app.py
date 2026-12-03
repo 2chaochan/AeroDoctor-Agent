@@ -9,12 +9,15 @@ ROOT=Path(__file__).resolve().parent
 def output(value):
     print(json.dumps(value,ensure_ascii=False,indent=2))
 
-def prepare(real=False):
+def prepare(real=False, vectors=False):
     from evaluation.prepare import prepare_demo,prepare_real
     from rag.index import build_indexes
     prepare_demo(ROOT)
     result=build_indexes(ROOT)
     if real:result["real_case"]=prepare_real(ROOT)
+    if vectors:
+        from rag.index import build_vector_indexes
+        result["vectors"]=build_vector_indexes(ROOT)
     return result
 
 def check():
@@ -32,8 +35,9 @@ def main():
     sub=parser.add_subparsers(dest="command")
     prep=sub.add_parser("prepare",help="构建本地文本索引和模拟数据；可选提取真实航班")
     prep.add_argument("--real",action="store_true")
+    prep.add_argument("--vectors",action="store_true",help="构建 BGE-M3 + FAISS 向量索引")
     demo=sub.add_parser("demo",help="使用明确标记的模拟数据跑完反馈与复检闭环")
-    demo.add_argument("--backend",choices=["replay","ollama"],default="replay")
+    demo.add_argument("--backend",choices=["replay","ollama"],default="ollama")
     start=sub.add_parser("start")
     start.add_argument("--case",required=True);start.add_argument("--message",required=True)
     start.add_argument("--backend",choices=["replay","ollama"],default="ollama")
@@ -50,7 +54,7 @@ def main():
         if name=="confirm":cmd.add_argument("--note",required=True)
     args=parser.parse_args()
     if args.check:return int(check())
-    if args.command=="prepare":output(prepare(args.real));return 0
+    if args.command=="prepare":output(prepare(args.real,args.vectors));return 0
     if args.command is None:parser.print_help();return 0
     from harness.state import TaskStore
     store=TaskStore(ROOT/"runtime/tasks")

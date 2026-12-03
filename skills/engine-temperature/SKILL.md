@@ -10,6 +10,7 @@ description: 分析发动机滑油温度趋势，收集来源明确的证据并�
 ## 证据收集
 
 - 使用 query_sensor_data 查询当前 case_id 的 E1 OilT、E1 OilP、E1 RPM、OAT、IAS。
+- 首轮查询整个航班，省略 start/end；用户明确指定区间时才限定窗口，不要凭空选择前 100 个采样点。
 - 将查询返回的 evidence_id 传给 analyze_sensor_data；不要传文件路径。
 - search_manual 使用英语关键词检索 FAA 原文，保留章节、PDF 页码、原文与来源。
 - search_fault_cases 按故障描述检索 MaintNet，仅作为外部历史经验，不能当成当前航班真实维修记录。

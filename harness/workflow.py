@@ -1,5 +1,6 @@
 """Fixed business stages around dynamic s01-style tool loops; one scenario only."""
 import json
+import os
 from dataclasses import asdict
 from .state import TaskStore, TRANSITIONS
 from .hooks import Hooks
@@ -7,6 +8,7 @@ from .skill_loader import SkillLoader
 from .tool_registry import ToolRegistry
 from .subagent import run_subagent
 from .agent_loop import agent_loop
+from .context import model_view
 from agents.decision import SYSTEM
 from agents.verifier import check_report
 from tools.sensor_query import SensorCatalog
@@ -29,6 +31,7 @@ class Workflow:
         self.skills=SkillLoader(root/"skills")
 
     def _hooks(self,task):
+        self.client.task_id=task.task_id
         hooks=Hooks(self.runtime/"traces"/(task.task_id+".jsonl"))
         hooks.on("PostToolUse",lambda **_:self.store.save(task))
         return hooks
@@ -51,11 +54,20 @@ class Workflow:
         task.transition("ROUTING");self.store.save(task)
         return self._diagnose(task)
 
-    def _registry(self,task,hooks):
+    def _registry(self,task,hooks,correction=""):
         registry=ToolRegistry(hooks)
         before_ref=self.catalog.case(task.case_id)["before_ref"]
         record=self.catalog.record(before_ref)
         loaded=set()
+        initial_evidence=len(task.evidence)
+        diagnosis_finished=False
+        feedback_requested=False
+        def ready(role):
+            if role=="decision":return diagnosis_finished and feedback_requested
+            kinds={e["source_type"] for e in task.evidence[initial_evidence:]}
+            return role=="diagnosis" and {"sensor_analysis","manual","historical_case"}<=kinds
+        registry.ready=ready
+        registry.validate_final=lambda role,result: check_report(task,result) if role in ("diagnosis","decision") else None
         def load_skill(name):
             if name!=self.profile["skill_id"]:raise ValueError("Skill is not enabled for this MVP")
             loaded.add(name)
@@ -80,11 +92,28 @@ class Workflow:
             hits=retriever.search(query,top_k)
             return [self._evidence(task,kind,h["id"],h) for h in hits]
         def diagnose(role):
+            nonlocal diagnosis_finished
             if self.profile["skill_id"] not in loaded:raise ValueError("Load the registered Skill first")
-            return run_subagent(role,self.client,{"case_id":task.case_id,"question":task.question,
+            prior_ids=task.report.get("evidence_ids",[])
+            prior_evidence=[]
+            for eid in prior_ids:
+                item=model_view(task.get_evidence(eid))
+                content=dict(item["content"])
+                for key in ("text","action"):
+                    if isinstance(content.get(key),str):content[key]=content[key][:600]
+                item={**item,"content":content}
+                prior_evidence.append(item)
+            result=run_subagent(role,self.client,{"case_id":task.case_id,"question":task.question,"mode":task.mode,
                 "skill":self.skills.load(self.profile["skill_id"]),"channels":self.profile["channels"],
+                "verification_feedback":correction,
+                "previous_report":{k:task.report[k] for k in ("summary","hypotheses","pending_checks","evidence_ids") if k in task.report},
+                "prior_evidence":prior_evidence,
                 "feedback":[e for e in task.evidence if e["source_type"]=="human_feedback"]},registry,hooks)
+            diagnosis_finished=True
+            return result
         def request_feedback(question):
+            nonlocal feedback_requested
+            feedback_requested=True
             task.report["feedback_question"]=question
             return {"waiting_for_human":True,"question":question}
         registry.register("load_skill","Load full instructions for the selected Skill",{"name":STRING},load_skill)
@@ -96,7 +125,8 @@ class Workflow:
             {"case_id":STRING,"channels":{"type":"array","maxItems":5,"items":STRING},
              "start":{"type":"integer","minimum":0,"maximum":1000000},
              "end":{"type":"integer","minimum":1,"maximum":1000000}},query,["case_id","channels"])
-        registry.register("analyze_sensor_data","Compute trend from a sensor_query evidence ID",{"data_ref":STRING},analyze)
+        registry.register("analyze_sensor_data","Compute trend from the query result evidence_id (E0001 etc.), not the source data_ref",
+            {"data_ref":{**STRING,"description":"sensor_query evidence_id, e.g. E0001; never SIM-OIL-BEFORE"}},analyze)
         for name,kind in [("search_manual","manual"),("search_fault_cases","historical_case")]:
             registry.register(name,"Retrieve original source evidence (English query)",
                 {"query":STRING,"top_k":{"type":"integer","minimum":1,"maximum":5}},
@@ -112,14 +142,14 @@ class Workflow:
         try:
             correction=""
             for attempt in range(2):
-                registry=self._registry(task,hooks)
+                registry=self._registry(task,hooks,correction)
                 report=agent_loop(self.client,"decision",SYSTEM,json.dumps({"case_id":task.case_id,
-                    "question":task.question,"round":task.rounds,"verification_feedback":correction,"feedback":[e for e in task.evidence
-                    if e["source_type"]=="human_feedback"]},ensure_ascii=False),registry,hooks)
+                    "question":task.question,"round":task.rounds,"verification_feedback":correction,"feedback":model_view([e for e in task.evidence
+                    if e["source_type"]=="human_feedback"])},ensure_ascii=False),registry,hooks)
                 task.transition("VERIFYING");self.store.save(task)
                 try:
                     check_report(task,report)
-                    verdict=run_subagent("verifier",self.client,{"report":report,"evidence":
+                    verdict=run_subagent("verifier",self.client,{"report":report,"mode":task.mode,"evidence":
                         [task.get_evidence(eid) for eid in report["evidence_ids"]]},registry,hooks)
                     if verdict.get("approved") is not True or verdict.get("issues") != []:
                         raise ValueError("Semantic verification rejected report: "+str(verdict))
@@ -127,7 +157,8 @@ class Workflow:
                     if not question:raise ValueError("Controller did not request feedback")
                     task.report={**report,"feedback_question":question,"verification":verdict,
                         "scope":"辅助分析；候选原因尚未确认，不构成实际维修指令或适航放行结论。",
-                        "backend":self.backend,"retrieval":"lexical_tfidf"}
+                        "backend":self.backend,"retrieval":
+                        "bge_m3_faiss" if os.getenv("AERODOCTOR_RETRIEVAL", "dense")=="dense" else "lexical_tfidf"}
                     task.transition("WAITING_FEEDBACK")
                     break
                 except ValueError as exc:

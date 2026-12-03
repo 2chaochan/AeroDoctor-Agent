@@ -4,24 +4,44 @@ import os
 import time
 import urllib.request
 import urllib.error
+from pathlib import Path
 
 class OllamaClient:
-    def __init__(self, model=None, base_url=None, timeout=180):
-        self.model = model or os.getenv("AERODOCTOR_MODEL", "qwen3.5:9b")
+    def __init__(self, model=None, base_url=None, timeout=600, trace_path=None):
+        self.model = model or os.getenv("AERODOCTOR_MODEL", "aerodoctor-qwen")
         self.base_url = (base_url or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
+        if "://" not in self.base_url:
+            self.base_url = "http://" + self.base_url
         self.timeout = timeout
+        self.trace_path = trace_path or Path(__file__).resolve().parents[1]/"runtime/llm-calls.jsonl"
 
     def chat(self, role, messages, tools):
         payload = {"model": self.model, "messages": messages, "stream": False,
-                   "think": False, "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1600}}
+                   "think": False, "keep_alive": "30m",
+                   "options": {"temperature": 0, "seed": 0, "num_ctx": 8192, "num_predict": 2048, "num_thread": 2}}
         if tools: payload["tools"] = tools
-        else: payload["format"] = "json"
+        elif role in ("decision", "diagnosis"):
+            from agents.verifier import REPORT_SCHEMA
+            payload["format"] = REPORT_SCHEMA
+        else:
+            from agents.verifier import VERDICT_SCHEMA
+            payload["format"] = VERDICT_SCHEMA
         request = urllib.request.Request(self.base_url+"/api/chat",
             data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         for attempt in range(2):
             try:
+                started = time.monotonic()
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
                     result = json.load(response)
+                self.trace_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.trace_path.open("a", encoding="utf-8") as trace:
+                    trace.write(json.dumps({"role": role, "model": self.model,
+                        "task_id": getattr(self,"task_id",None),
+                        "elapsed": round(time.monotonic()-started, 3),
+                        "prompt_eval_count": result.get("prompt_eval_count"),
+                        "eval_count": result.get("eval_count"),
+                        "done_reason": result.get("done_reason"),
+                        "message": result.get("message")}, ensure_ascii=False)+"\n")
                 if result.get("done_reason") == "length": raise ValueError("Model output truncated")
                 return result["message"]
             except urllib.error.HTTPError as exc:

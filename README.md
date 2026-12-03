@@ -4,16 +4,19 @@
 
 ## 快速运行
 
-Python 3.11+，在工程根目录执行：
+当前机器已经配置好项目 `.venv`、本地 Ollama 和模型。请在工程根目录执行：
 
 ```powershell
-python -m pip install -r requirements.txt
-python -X utf8 app.py prepare
-python -X utf8 app.py demo
-python -X utf8 -m pytest -q
+.\run.ps1 demo
+.\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --persistent
+.\.venv\Scripts\python.exe -X utf8 -m pytest -q
 ```
 
-demo 默认 backend 为 replay：模型响应为显式脚本替身，传感器为合成曲线；资料检索使用真实 FAA 与 MaintNet。这是可重复的 Harness 验收，不是 Qwen 推理评测或真实维修。
+`demo` 默认使用真实本地 **Qwen3.5-9B Q4_K_M + BGE-M3 + FAISS**。传感器曲线及预设人工反馈仍为明确标记的模拟，资料来自真实 FAA 与 MaintNet。模拟闭环不是一次真实维修验证。
+
+`run.ps1` 设置当前进程的本地模型路径，必要时启动工作区里的 Ollama 服务，并使用已有 GGUF 创建模型；不会重新下载模型。直接运行 Python 时也可使用已启动的本地服务。只有明确指定 `--backend replay` 才使用脚本模型；只有明确设置 `AERODOCTOR_RETRIEVAL=lexical` 才使用词法基线，生产默认不降级。
+
+如需重建向量索引：`.\.venv\Scripts\python.exe -X utf8 app.py prepare --vectors`。来源及模型配置相同的索引会直接复用。首次建库较慢，正常查询只编码 Query。
 
 预期状态：WAITING_FEEDBACK → WAITING_FEEDBACK → REVIEW_PENDING → CLOSED。分别等待专业检查反馈、处置报告与复检数据、最终人工确认。
 
@@ -22,34 +25,34 @@ demo 默认 backend 为 replay：模型响应为显式脚本替身，传感器�
 将 TASK_ID 替换为 start 返回的任务 ID：
 
 ```powershell
-python -X utf8 app.py start --case SIM-OIL --message "请分析发动机滑油温度异常" --backend replay
-python -X utf8 app.py feedback TASK_ID --text "模拟：测量装置正常" --measurement-normal --simulated
-python -X utf8 app.py assess TASK_ID --after SIM-OIL-AFTER --disposition "模拟：专业人员完成检查及处置" --simulated
-python -X utf8 app.py confirm TASK_ID --note "人工确认模拟回放结果"
-python -X utf8 app.py status TASK_ID
+.\run.ps1 start --case SIM-OIL --message "请分析发动机滑油温度异常"
+.\run.ps1 feedback TASK_ID --text "模拟：测量装置正常" --measurement-normal --simulated
+.\run.ps1 assess TASK_ID --after SIM-OIL-AFTER --disposition "模拟：专业人员完成检查及处置" --simulated
+.\run.ps1 confirm TASK_ID --note "人工确认模拟回放结果"
+.\run.ps1 status TASK_ID
 ```
 
 反馈命令默认沿用任务 backend，支持跨进程恢复。runtime/tasks 保存状态及累计证据，runtime/traces 保存角色、工具参数、结果状态和耗时。SIM-OIL-PERSIST 用于验证异常仍存在时回到诊断；无可靠配对、单位或可比工况时进入 INCONCLUSIVE。
 
 ## 真实模型接口
 
-实现使用 [Ollama 原生 /api/chat](https://docs.ollama.com/api/chat) 和 [tool calling](https://docs.ollama.com/capabilities/tool-calling)，无需 Anthropic Key。本机尚无已启动的 Ollama 服务。
+实现使用 [Ollama 原生 /api/chat](https://docs.ollama.com/api/chat) 和 [tool calling](https://docs.ollama.com/capabilities/tool-calling)，无需 Anthropic Key。Ollama 已安装在 `runtime/ollama`，模型库在 `models/ollama`，本地模型名称为 `aerodoctor-qwen`。
 
-启动服务并准备支持工具调用的本地模型后，将 AERODOCTOR_MODEL 设置为模型名称，执行：
+需要手动调用或设置其他已配置模型时，可使用 `AERODOCTOR_MODEL` 指定名称，并执行：
 
 ```powershell
-python -X utf8 app.py demo --backend ollama
+.\.venv\Scripts\python.exe -X utf8 app.py demo --backend ollama
 ```
 
-默认模型 qwen3.5:9b，服务地址可通过 OLLAMA_HOST 设置，默认 http://localhost:11434。已下载 GGUF 可按 Ollama 的本地模型导入流程使用；文本排障不需要视觉投影。
+默认模型 `aerodoctor-qwen`，服务地址可通过 OLLAMA_HOST 设置，默认 http://localhost:11434。本地导入文件为 `config/Modelfile`；文本排障不需要视觉投影。Qwen 使用 GPU，BGE-M3 使用 CPU。
 
-调用失败会保存 FAILED_SAFE，不自动改用脚本伪装模型成功。HTTP 协议已用本地测试服务验证，真实 Qwen 的工具调用与语义校验仍需服务启动后实测。
+调用失败会保存 FAILED_SAFE，不自动改用脚本。实际工具调用、诊断/主控/校验三个角色及完整模拟闭环已使用真实 Qwen 进行集成实测。实测报告见 `evaluation/acceptance.json`，任务快照及模型原始响应日志在报告标明的 runtime 路径中。之前的脚本回放报告可在 Git 历史中查看。
 
 ## 真实数据与检索
 
 ```powershell
-python -X utf8 app.py prepare --real
-python -X utf8 app.py start --case NGAFID-15242 --message "请分析发动机滑油温度异常" --backend replay
+.\.venv\Scripts\python.exe -X utf8 app.py prepare --real --vectors
+.\run.ps1 start --case NGAFID-15242 --message "请分析发动机滑油温度异常"
 ```
 
 --real 从固定的本地 NGAFID 数组 pickle 提取航班 15242，包含 8,622 个采样点、23 个原始通道，导出当前场景需要的五个通道。使用限定 NumPy 数组类型的 Unpickler，不接受任意上传 pickle。
@@ -59,9 +62,11 @@ python -X utf8 app.py start --case NGAFID-15242 --message "请分析发动机滑
 - 无可验证维修配对键，真实航班仅进入 PARTIAL_DATA，原生单位尚未审核。
 - 已提取航班未检出当前相对升温模式；维修标签不代表传感器一定呈现可检出的异常。
 - Profile 使用首尾三分之一均值差及简单工况筛选，属于探索性统计，不是机型运行限制。
-- 当前检索为**词法 TF-IDF 基线**，非 BGE-M3/FAISS。FAA 索引第 1、2、6、10 章并排除目录页，保留来源、页码及偏移。MaintNet 按问题检索并返回处置原文。
-- 已下载 BGE-M3 保留于 models/bge-m3，本轮未加载或验证语义向量检索。
-- 真实数据工具分析与脚本模型回放分别标记，replay 不代表真实 LLM 推理。
+- 默认检索为 **BGE-M3 + FAISS**：本地权重、CLS pooling、L2 归一化、1024 维向量，归一化内积对应余弦相似度；不依赖外部推理服务。
+- FAA 第 1、2、6、10 章共 816 个片段，保留原始页码、章节及偏移。MaintNet 6,169 条记录按问题向量化，返回相似问题与对应处置原文。
+- 两份向量索引保存在 data/vector_store，各有来源/索引 SHA-256 和编码配置清单；缺失、损坏或过期会要求重建，不会静默改用词法检索。
+- BGE-M3 从 models/bge-m3 离线加载，当前已实际编码并完成跨语言查询验证。
+- 单元测试使用显式词法或小型向量替身以保持快速，真实 Qwen/BGE 由独立 live_check 端到端验收；两类结果分开记录。
 
 ## learn-claude-code 来源与适配
 
@@ -84,4 +89,10 @@ harness 是执行核心；agents 仅定义角色及校验；tools 是领域函�
 
 data/raw 保留原始资源，processed 保存可重建索引、CSV 和隔离评测标签。模型、安装包、参考仓库、大文件与 runtime 不进入 Git。
 
-仅 engine-temperature Skill 已启用，其他两个 Skill 保留草案。本轮提供命令行入口，未加入 Web UI、向量 RAG、实际维修执行或其他故障场景。项目许可证待所有者选择，第三方资源遵循原始许可。
+仅 engine-temperature Skill 已启用，其他两个 Skill 保留草案。当前提供命令行入口、向量 RAG 和真实本地模型；未加入 Web UI、实际维修执行或其他故障场景。项目许可证待所有者选择，第三方资源遵循原始许可。
+
+## 环境重建
+
+Python 3.11+。本次实际使用 Python 3.13，CPU PyTorch 2.15.0、Transformers 4.57.6、FAISS 1.16.0；其余约束见 requirements.txt。重新建立环境时，先从 PyTorch 官方 CPU wheel 源安装 torch，再安装 requirements.txt，可避免无意安装大型 CUDA 版 PyTorch。GPU 推理由 Ollama 自带库负责。
+
+Ollama Windows 安装方式及本地 GGUF 导入分别参见 [官方 Windows 文档](https://docs.ollama.com/windows) 和 [模型导入文档](https://docs.ollama.com/import)。BGE 编码方式参照 [BAAI 模型卡](https://huggingface.co/BAAI/bge-m3) 及本地 Pooling/Normalize 配置。

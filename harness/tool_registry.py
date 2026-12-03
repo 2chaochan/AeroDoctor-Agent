@@ -38,6 +38,8 @@ class ToolRegistry:
         self.tools = {}
         self.hooks = hooks
         self.remaining = max_calls
+        self.ready = lambda role: False
+        self.validate_final = lambda role, result: None
 
     def register(self, name, description, properties, handler, required=None):
         schema = {"type": "object", "properties": properties,

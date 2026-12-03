@@ -13,5 +13,10 @@
   "processed": "data/processed",
   "vector_store": "data/vector_store",
   "ollama_base_url": "http://localhost:11434",
-  "ollama_status": "not configured by workspace setup; GGUF not imported"
+  "ollama_status": "installed locally; GGUF imported as aerodoctor-qwen",
+  "ollama_model": "aerodoctor-qwen",
+  "ollama_binary": "runtime/ollama/ollama.exe",
+  "ollama_models": "models/ollama",
+  "retrieval_backend": "bge_m3_faiss",
+  "embedding_device": "cpu"
 }

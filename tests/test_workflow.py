@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from pathlib import Path
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -21,8 +22,13 @@ ROOT=Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="session",autouse=True)
 def prepared():
+    previous=os.environ.get("AERODOCTOR_RETRIEVAL")
+    os.environ["AERODOCTOR_RETRIEVAL"]="lexical"
     prepare_demo(ROOT)
     build_indexes(ROOT)
+    yield
+    if previous is None:os.environ.pop("AERODOCTOR_RETRIEVAL",None)
+    else:os.environ["AERODOCTOR_RETRIEVAL"]=previous
 
 @pytest.fixture
 def workflow(tmp_path):
@@ -158,7 +164,7 @@ def test_fabricated_model_report_is_bounded(workflow):
     workflow.client=Bad()
     task=workflow.start("SIM-OIL","油温异常")
     assert task.status=="FAILED_SAFE" and "Unknown evidence" in task.error
-    assert task.history.count({"from":"VERIFYING","to":"DIAGNOSING"})==1
+    assert task.history.count({"from":"VERIFYING","to":"DIAGNOSING"})<=1
 
 def test_tool_order_can_be_changed_by_model(workflow):
     class SearchFirst(ReplayClient):
@@ -192,7 +198,9 @@ def test_ollama_native_http_contract():
         client=OllamaClient("test",f"http://127.0.0.1:{server.server_port}")
         response=client.chat("verifier",[{"role":"user","content":"check"}],[])
         assert response["content"]=="{}"
-        assert received[0]["stream"] is False and received[0]["format"]=="json"
+        assert received[0]["stream"] is False
+        assert received[0]["format"]["anyOf"][0]["properties"]["approved"]["enum"]==[True]
+        assert received[0]["format"]["anyOf"][0]["properties"]["issues"]["maxItems"]==0
         assert received[0]["model"]=="test"
     finally:
         server.shutdown();thread.join();server.server_close()
@@ -213,3 +221,62 @@ def test_unresolved_semantic_issues_cannot_pass(workflow):
     workflow.client=Reject()
     task=workflow.start("SIM-OIL","油温异常")
     assert task.status=="FAILED_SAFE"
+
+
+def test_exploratory_profile_cannot_claim_significance(workflow):
+    task=start(workflow)
+    report={k:task.report[k] for k in ["summary","hypotheses","pending_checks","evidence_ids"]}
+    report["summary"]="A statistically significant thermal rise was detected."
+    with pytest.raises(ValueError,match="no significance test"):
+        check_report(task,report)
+
+
+def test_completed_measurement_check_is_not_requested_again(workflow):
+    task=start(workflow)
+    task.add_evidence("human_feedback","user",{"completed_checks":["measurement_normal"]},True,task.case_id)
+    report={k:task.report[k] for k in ["summary","hypotheses","pending_checks","evidence_ids"]}
+    report["pending_checks"]=["Verify oil temperature sensor calibration."]
+    with pytest.raises(ValueError,match="already been reported"):
+        check_report(task,report)
+
+
+def test_ollama_host_accepts_native_host_port(monkeypatch):
+    monkeypatch.setenv("OLLAMA_HOST","127.0.0.1:11434")
+    assert OllamaClient().base_url=="http://127.0.0.1:11434"
+
+
+def test_resume_includes_prior_validated_evidence(workflow):
+    observed=[]
+    class Inspect(ReplayClient):
+        def chat(self,role,messages,tools):
+            if role=="diagnosis" and len(messages)==2:
+                prompt=json.loads(messages[1]["content"])
+                if prompt.get("feedback"):
+                    kinds={e["source_type"] for e in prompt["prior_evidence"]}
+                    assert {"sensor_analysis","manual","historical_case"}<=kinds
+                    assert all("task_id" not in e for e in prompt["prior_evidence"])
+                    observed.append(True)
+            return super().chat(role,messages,tools)
+    workflow.client=Inspect()
+    task=start(workflow)
+    task=workflow.feedback(task.task_id,"模拟：测量装置正常",["measurement_normal"],True)
+    assert task.status=="WAITING_FEEDBACK" and observed
+    assert all(e["task_id"]==task.task_id for e in task.evidence)
+
+
+def test_invalid_subagent_final_is_repaired_in_its_own_loop(workflow):
+    class OnceInvalid(ReplayClient):
+        invalid_sent=False
+        def chat(self,role,messages,tools):
+            response=super().chat(role,messages,tools)
+            if role=="diagnosis" and not response.get("tool_calls") and not self.invalid_sent:
+                report=json.loads(response["content"])
+                report["evidence_ids"].append("E9999")
+                response["content"]=json.dumps(report)
+                self.invalid_sent=True
+            return response
+    workflow.client=OnceInvalid()
+    task=start(workflow)
+    assert workflow.client.invalid_sent
+    assert "E9999" not in task.report["evidence_ids"]
+    assert task.history.count({"from":"VERIFYING","to":"DIAGNOSING"})==0
