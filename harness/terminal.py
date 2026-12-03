@@ -178,9 +178,14 @@ class Terminal:
         if len(text)>4000:raise ValueError("单次输入请控制在 4000 字符内，可分轮补充信息。")
         if text in ("/exit","/quit","退出","退出终端"):return False
         if text=="/help":
-            self.output("直接输入故障描述、检查反馈或报告问题。/cases 案例；/status 当前任务；/evidence E0001 原始证据；/resume T-... 恢复任务；/new 新任务；/exit 保存并退出。")
+            self.output("直接输入故障描述、检查反馈或报告问题。/cases 案例；/status 当前任务；/todos 工作计划；/memory 工作笔记；/evidence E0001 原始证据；/resume T-... 恢复任务；/new 新任务；/exit 保存并退出。")
             return True
         if text=="/cases":self.cases();return True
+        if text in ("/todos","/memory"):
+            task=self.current()
+            if not task:self.output("当前没有任务。")
+            else:self.output(json.dumps(task.todos if text=="/todos" else task.working_memory,ensure_ascii=False,indent=2))
+            return True
         if text=="/status":
             task=self.current()
             self.show(task) if task else self.output("当前没有任务。")

@@ -51,7 +51,7 @@
 
 每组模拟案例都有 BEFORE、AFTER、PERSIST 记录。AFTER 是预设较稳定的模拟记录，PERSIST 用于验证异常仍在时回到诊断，不能用于宣称真实维修有效。
 
-常用辅助命令：`/cases` 查看案例，`/status` 查看当前状态，`/evidence E0002` 查看原始证据，`/resume T-...` 恢复指定任务，`/new` 新任务，`/exit` 保存退出。退出不会自动关闭任务，下次启动会恢复上次终端会话。
+常用辅助命令：`/cases` 查看案例，`/status` 查看当前状态，`/evidence E0002` 查看原始证据，`/resume T-...` 恢复指定任务，`/todos` 查看计划，`/memory` 查看工作记忆，`/new` 新任务，`/exit` 保存退出。退出不会自动关闭任务，下次启动会恢复上次终端会话。
 
 也可直接执行 `.\.venv\Scripts\python.exe -X utf8 app.py chat`（需 Ollama 已运行）；不带 app.py 子命令同样进入终端。
 
@@ -103,6 +103,34 @@
 - BGE-M3 从 models/bge-m3 离线加载，当前已实际编码并完成跨语言查询验证。
 - 单元测试使用显式词法或小型向量替身以保持快速，真实 Qwen/BGE 由独立 live_check 端到端验收；两类结果分开记录。
 
+## 当前 Harness 机制
+
+### Hooks
+
+统一记录 UserPromptSubmit、Start、PreToolUse、PostToolUse、ToolError、Stop、Error、LoopEnd、PreCompact、PostCompact。PreToolUse 可返回拒绝决策，Stop 可要求继续一轮（仍受轮次上限约束）。任务在工具调用后及最终报告接受时保存；异常与循环结束写入追踪。钩子是 Python 回调，不执行任意外部 shell 脚本。
+
+### Permissions
+
+角色白名单在工具执行入口强制检查，参数通过 schema 校验；隐藏工具不代表放弃执行检查。主控负责路由、人工反馈、待办和工作记忆；诊断角色负责领域数据和证据读取；校验角色没有工具权限。已有案例隔离、证据 ID 检查和最终人工确认继续有效。当前没有设备控制或外部修改工具，因此没有增加一套无人使用的审批平台。
+
+### TodoWrite
+
+主控可调用 todo_write/todo_read，最多 20 项、同时最多 1 项 in_progress。仅在显式计划有帮助时使用，不要求每次调查都建表或固定频率更新。pending/in_progress/completed 记录智能体工作进度，不证明专业人员完成了实物检查。计划与任务一起保存、恢复，终端用 `/todos` 查看。
+
+### Memory
+
+主控可用 memory_write/memory_read 保存和分页读取带证据引用的工作笔记；每任务最多 20 条。恢复同一任务时会注入近期笔记，终端用 `/memory` 查看。笔记标记为 unverified_working_note，N 编号不能充当 E 编号证据。当前实现的是**跨进程、同任务的工作记忆**，没有自动把未确认诊断写成跨飞机的长期经验库；长期记忆的审核、过期和纠错机制暂不扩展。
+
+### Context compact
+
+每次 Agent Loop 模型调用前估算消息与工具 schema 的输入开销；超过 6144 的近似 token 预算时，先把原始消息与工具结果归档到 runtime/context/任务ID，再缩短长文本，必要时移除完整的中间交互轮次。保留系统说明、当前任务请求、结果 envelope、证据编号、近期交互和任务快照。原始证据仍在任务文件，可用 read_evidence 分页读取；read_context 可按归档引用分页恢复工具结果或历史消息。最新分页读取不会立刻再次压成摘要。
+
+预算是字符估算，不是 Qwen tokenizer 的精确计数；初始请求本身超预算时明确报错。当前没有额外模型总结调用或手动 compact 工具。终端意图路由和普通报告解释仍使用各自受限的近期历史，不宣称任意长会话都能无限保真。
+
+本轮验证见 `evaluation/harness_acceptance.json`：69 项测试通过；真实本地 Qwen + BGE-M3/FAISS 完成带待办、工作记忆、跨进程恢复的模拟闭环。成功的实测任务未触发压缩，压缩与分页读回由针对性测试验证。联调中两次工具选择失败及通用接口修复也记录在报告中。
+
+以上约束控制工具权限、参数、引用、存储和资源预算。故障假设、专业检查选择和回答措辞仍由模型结合 Skill 与证据生成，未恢复具体句式黑名单。
+
 ## learn-claude-code 来源与适配
 
 上游 shareAI-lab/learn-claude-code，固定 commit 448c75bb596917ad196cc1fb7558f459c5c50fdd。
@@ -113,7 +141,9 @@
 | s03/s04 权限与生命周期事件 | 角色白名单、参数检查、Pre/PostToolUse 与追踪 |
 | s06 独立上下文子智能体 | subagent.py；同一客户端，诊断与校验各有独立消息 |
 | s07 SkillLoader | 从上游类直接适配，保留目录发现、frontmatter、按需加载 |
-| s08 上下文压缩 | 旧工具结果微压缩，原始证据保存在任务状态 |
+| s05 TodoWrite | 主控按需维护任务计划，随任务快照持久化 |
+| s08 上下文压缩 | 超预算先归档，再压缩工具结果及完整历史轮次，支持按需读回 |
+| s09 Memory | 借鉴持久化及按需读取；当前限定为任务内工作记忆，未照搬跨任务学习 |
 | s15 集成思想 | 小型业务状态机连接上述机制，未复制完整课程运行时 |
 
 完整上游保留在 references/learn-claude-code，适配代码的 MIT 声明在 harness/UPSTREAM_LICENSE。航空工具、业务状态机、角色 Prompt、回放器和测试为新增代码。未引入其他 Agent 平台、团队调度或额外服务框架。
@@ -137,7 +167,7 @@ data/raw 保留原始资源，processed 保存可重建索引、CSV 和隔离评
 .\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --skill engine-speed --persistent
 ```
 
-模型原生工具调用若停在无效报告上，Harness 会使用同一模型的结构化工具选择接口，让模型继续选择已注册工具。权限、参数、证据校验不变，工具顺序和候选原因仍由模型决定；不会用脚本结果替代模型输出。
+模型原生工具调用若停在无效报告上，Harness 会使用同一模型的结构化工具选择接口，先由模型选择工具名称，再按照该工具 schema 生成参数。权限、参数、证据校验不变，工具顺序和候选原因仍由模型决定；不会用脚本结果替代模型输出。
 
 ## 环境重建
 

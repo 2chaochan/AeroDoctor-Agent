@@ -17,7 +17,13 @@ class ReplayClient:
             if "request_human_feedback" not in seen:
                 return call("request_human_feedback",question="；".join(report["pending_checks"]))
             return final(report)
-        for name in ["query_sensor_data","analyze_sensor_data","search_manual","search_fault_cases"]:
+        prior=prompt.get("prior_evidence",[])
+        reuse=bool(prompt.get("feedback")) and {"sensor_analysis","manual","historical_case"}<={e["source_type"] for e in prior}
+        if reuse:
+            seen={"analyze_sensor_data":{"ok":True,"result":next(e for e in reversed(prior) if e["source_type"]=="sensor_analysis")},
+                  "search_manual":{"ok":True,"result":[e for e in prior if e["source_type"]=="manual"]},
+                  "search_fault_cases":{"ok":True,"result":[e for e in prior if e["source_type"]=="historical_case"]}}
+        for name in ([] if reuse else ["query_sensor_data","analyze_sensor_data","search_manual","search_fault_cases"]):
             if name not in seen:
                 if name=="query_sensor_data":return call(name,case_id=prompt["case_id"],channels=prompt["channels"])
                 if name=="analyze_sensor_data":

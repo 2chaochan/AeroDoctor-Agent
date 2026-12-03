@@ -6,17 +6,35 @@ class BudgetExceeded(RuntimeError):
     pass
 
 def agent_loop(client, role, system, prompt, registry, hooks, max_steps=10):
+    hooks.emit("UserPromptSubmit",role=role,prompt_chars=len(prompt))
+    hooks.emit("Start",role=role)
+    try:
+        result=_run_loop(client,role,system,prompt,registry,hooks,max_steps)
+    except BaseException as exc:
+        hooks.emit("Error",role=role,error=str(exc),error_type=type(exc).__name__)
+        raise
+    finally:
+        hooks.emit("LoopEnd",role=role)
+    return result
+
+
+def _run_loop(client, role, system, prompt, registry, hooks, max_steps=10):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
     final_error = ""
     structured_tools = False
     for step in range(max_steps):
-        compact(messages)
         ready = registry.ready(role)
         if ready:
             messages.append({"role": "user", "content":
                 "Required successful evidence/tool results are now collected. Stop collecting. "
                 "Return only the final JSON object required by your role, citing actual evidence IDs."})
         tools=[] if ready else registry.schemas(role)
+        if ready:
+            structured_tools=False
+            if registry.context is not None and registry.context.compacted:
+                tools=[t for t in registry.schemas(role) if t["function"]["name"] in ("read_context","read_evidence")]
+        if registry.context is not None:registry.context.prepare(messages,tools)
+        else:compact(messages)
         if structured_tools and tools and hasattr(client,"choose_tool"):
             response=client.choose_tool(role,messages,tools)
         else:
@@ -54,6 +72,10 @@ def agent_loop(client, role, system, prompt, registry, hooks, max_steps=10):
                     "reuse provided prior evidence or call tools if it is missing. "
                     "If no tool observations have been returned, invoke the provided function tools "
                     "before writing a report. A rejected draft is not evidence that any tool was run."})
+                continue
+            decision=hooks.emit("Stop",role=role,result=result)
+            if isinstance(decision,dict) and decision.get("continue"):
+                messages.append({"role":"user","content":str(decision["continue"])})
                 continue
             return result
         if len(calls) > 8:

@@ -27,6 +27,8 @@ class Task:
     rounds: int = 0
     error: str = ""
     scenario_id: str = "oil_temperature"
+    todos: list = field(default_factory=list)
+    working_memory: list = field(default_factory=list)
 
     def transition(self, status):
         if status not in TRANSITIONS.get(self.status, set()):

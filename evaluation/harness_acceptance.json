@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "task_id": "T-08e2a5de0015",
+  "model": "aerodoctor-qwen",
+  "retrieval": "bge_m3_faiss",
+  "sensor_and_feedback": "explicitly simulated",
+  "stages": [
+    {
+      "stage": "diagnosis_with_todo_and_memory",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "feedback_after_process_restart",
+      "status": "WAITING_FEEDBACK"
+    },
+    {
+      "stage": "comparison",
+      "status": "REVIEW_PENDING"
+    },
+    {
+      "stage": "confirmation",
+      "status": "CLOSED"
+    }
+  ],
+  "todos": 6,
+  "working_notes": 1,
+  "old_notes_retained": true,
+  "compactions": 0,
+  "unit_tests": {
+    "passed": 69,
+    "junit": "runtime/test-results.xml"
+  },
+  "failed_initial_attempts": [
+    {
+      "task_id": "T-64ca309857e3",
+      "reason": "Repeated structured tool choice; no sensor analysis"
+    },
+    {
+      "task_id": "T-5514e41aaf49",
+      "reason": "Repeated structured tool choice; no sensor analysis"
+    }
+  ],
+  "fix": "Select tool name first, then generate arguments with its schema; task planning belongs to controller",
+  "tool_trace": "runtime\\traces\\T-08e2a5de0015.jsonl",
+  "state_file": "runtime\\tasks\\T-08e2a5de0015.json",
+  "limits": [
+    "No real maintenance validation",
+    "Task-local working memory only",
+    "Token budget uses approximate character count"
+  ],
+  "compaction_validation": "Unit tests cover archive/readback, complete exchange boundaries, latest read preservation, and oversized request failure; successful live task did not need compaction"
+}

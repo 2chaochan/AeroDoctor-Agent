@@ -10,15 +10,21 @@ class OllamaClient:
     def choose_tool(self, role, messages, tools):
         """Schema-constrained tool selection when native calling stalled on an invalid final draft."""
         functions=[tool["function"] for tool in tools]
-        schema={"anyOf":[{"type":"object","additionalProperties":False,"required":["name","arguments"],
-            "properties":{"name":{"type":"string","enum":[fn["name"]]},"arguments":fn["parameters"]}}
-            for fn in functions]}
-        response=self.chat(role,messages+[{"role":"user","content":
-            "Select the next evidence-gathering tool. Do not write a final report yet. "
-            "Use actual earlier observations to choose arguments. Allowed tools: "+json.dumps(functions,ensure_ascii=False)}],
-            [],response_schema=schema)
-        choice=json.loads(response["content"])
-        return {"role":"assistant","content":"","tool_calls":[{"function":choice}]}
+        # Separate the choice from argument generation. Large anyOf schemas made
+        # this local model repeatedly choose the same branch regardless of progress.
+        selection=messages+[{"role":"user","content":
+            "Select the next tool that advances this request. Inspect actual successful observations "
+            "and tool errors first; prefer obtaining missing information over repeating unchanged calls. "
+            "Do not write a final report yet. Allowed tools: "+json.dumps(functions,ensure_ascii=False)}]
+        response=self.chat(role,selection,[],response_schema={"type":"object","additionalProperties":False,
+            "required":["name"],"properties":{"name":{"type":"string","enum":[fn["name"] for fn in functions]}}})
+        name=json.loads(response["content"])["name"]
+        fn=next(fn for fn in functions if fn["name"]==name)
+        response=self.chat(role,selection+[{"role":"user","content":
+            "Chosen tool: "+name+". Return only its arguments using actual observations; do not invent evidence IDs."}],
+            [],response_schema=fn["parameters"])
+        return {"role":"assistant","content":"","tool_calls":[{"function":{
+            "name":name,"arguments":json.loads(response["content"])}}]}
 
     def __init__(self, model=None, base_url=None, timeout=600, trace_path=None):
         self.model = model or os.getenv("AERODOCTOR_MODEL", "aerodoctor-qwen")

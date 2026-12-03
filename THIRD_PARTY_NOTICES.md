@@ -11,4 +11,6 @@
 
 本项目的 LICENSE 尚待项目所有者选择，不替代上述资源各自的使用条件。
 
-本轮 Harness 适配 learn-claude-code s01–s08 的机制；SkillLoader 类直接来自 s07。上游固定 commit 为 448c75bb596917ad196cc1fb7558f459c5c50fdd，MIT 全文另存在 harness/UPSTREAM_LICENSE。未复制 NGAFID 参考仓库的 GPL 业务代码。
+本轮 Harness 适配 learn-claude-code s01–s09 的机制；SkillLoader 类直接来自 s07。上游固定 commit 为 448c75bb596917ad196cc1fb7558f459c5c50fdd，MIT 全文另存在 harness/UPSTREAM_LICENSE。未复制 NGAFID 参考仓库的 GPL 业务代码。
+
+本轮待办参考 s05_todo_write/code.py，压缩参考 s08_context_compact/code.py；任务工作笔记借鉴 s09_memory 的持久化与按需读取思想，未复制其跨任务自动记忆提取或团队调度。Hooks 与权限参考 s04_hooks、s03_permission。

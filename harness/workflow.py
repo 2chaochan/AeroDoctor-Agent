@@ -8,7 +8,9 @@ from .skill_loader import SkillLoader
 from .tool_registry import ToolRegistry
 from .subagent import run_subagent
 from .agent_loop import agent_loop
-from .context import model_view
+from .context import model_view, ContextManager
+from .todo import TodoManager
+from .memory import WorkingMemory
 from .scenarios import load_scenarios
 from agents.decision import SYSTEM
 from agents.verifier import check_report
@@ -37,6 +39,7 @@ class Workflow:
         self.client.task_id=task.task_id
         hooks=Hooks(self.runtime/"traces"/(task.task_id+".jsonl"))
         hooks.on("PostToolUse",lambda **_:self.store.save(task))
+        hooks.on("Stop",lambda **_:self.store.save(task))
         if self.observer:
             hooks.on("PreToolUse",lambda **data:self.observer(data))
         return hooks
@@ -68,6 +71,20 @@ class Workflow:
     def _registry(self,task,hooks,correction=""):
         profile=self.profile_for(task)
         registry=ToolRegistry(hooks)
+        registry.context=ContextManager(self.runtime/"context"/task.task_id,hooks,
+            snapshot=lambda:{"case_id":task.case_id,"scenario_id":task.scenario_id,"status":task.status,
+                "todos":task.todos,"working_notes":task.working_memory[-3:],
+                "evidence_ids":[e["evidence_id"] for e in task.evidence]})
+        todos=TodoManager(task)
+        memory=WorkingMemory(task)
+        def read_evidence(evidence_id,offset=0,limit=1500):
+            e=task.get_evidence(evidence_id)
+            content=json.dumps(e["content"],ensure_ascii=False)
+            return {"evidence_id":evidence_id,"source_type":e["source_type"],"source_ref":e["source_ref"],
+                "case_id":e["case_id"],"is_simulated":e["is_simulated"],"offset":offset,
+                "total_chars":len(content),"content":content[offset:offset+limit]}
+        page={"offset":{"type":"integer","minimum":0,"maximum":10000000},
+              "limit":{"type":"integer","minimum":1,"maximum":3000}}
         before_ref=self.catalog.case(task.case_id)["before_ref"]
         record=self.catalog.record(before_ref)
         loaded=set()
@@ -113,7 +130,7 @@ class Workflow:
                 item=model_view(task.get_evidence(eid))
                 content=dict(item["content"])
                 for key in ("text","action"):
-                    if isinstance(content.get(key),str):content[key]=content[key][:600]
+                    if isinstance(content.get(key),str):content[key]=content[key][:180]
                 item={**item,"content":content}
                 prior_evidence.append(item)
             result=run_subagent(role,self.client,{"case_id":task.case_id,"question":task.question,"mode":task.mode,
@@ -121,6 +138,7 @@ class Workflow:
                 "analysis_profile":profile,"channels":profile["channels"],
                 "verification_feedback":correction,
                 "previous_report":{k:task.report[k] for k in ("summary","hypotheses","pending_checks","evidence_ids") if k in task.report},
+                "todos":task.todos,"working_memory":task.working_memory[-5:],
                 "prior_evidence":prior_evidence,
                 "feedback":[e for e in task.evidence if e["source_type"]=="human_feedback"]},registry,hooks)
             diagnosis_finished=True
@@ -145,6 +163,21 @@ class Workflow:
             registry.register(name,"Retrieve original source evidence (English query)",
                 {"query":STRING,"top_k":{"type":"integer","minimum":1,"maximum":5}},
                 lambda query,top_k=3,kind=kind:search(kind,query,top_k),["query"])
+        registry.register("read_evidence","Read original current-task evidence by ID, paginated",
+            {"evidence_id":STRING,**page},read_evidence,["evidence_id"])
+        registry.register("read_context","Read an archived current-task tool result or history, paginated",
+            {"reference":STRING,**page},registry.context.read,["reference"])
+        registry.register("todo_read","Read this task's agent work plan",{},todos.read)
+        registry.register("todo_write","Replace this task's work plan; statuses do not confirm physical inspections",
+            {"todos":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":False,
+                "required":["content","status"],"properties":{"content":{"type":"string","minLength":1,"maxLength":300},
+                "status":{"type":"string","enum":["pending","in_progress","completed"]}}}}},todos.update)
+        registry.register("memory_write","Save a sourced, unverified working note for this task only",
+            {"content":{"type":"string","minLength":1,"maxLength":1200},
+             "evidence_ids":{"type":"array","minItems":1,"maxItems":10,"items":STRING}},memory.write)
+        registry.register("memory_read","Read current-task working notes, not verified evidence",
+            {"offset":{"type":"integer","minimum":0,"maximum":20},"limit":{"type":"integer","minimum":1,"maximum":5}},
+            memory.read,[])
         return registry
 
     def _diagnose(self,task):
@@ -159,6 +192,7 @@ class Workflow:
                 registry=self._registry(task,hooks,correction)
                 report=agent_loop(self.client,"decision",SYSTEM,json.dumps({"case_id":task.case_id,
                     "skill_id":self.profile_for(task)["skill_id"],"scenario":self.profile_for(task)["title"],
+                    "todos":task.todos,"working_memory":task.working_memory[-5:],
                     "question":task.question,"round":task.rounds,"verification_feedback":correction,"feedback":model_view([e for e in task.evidence
                     if e["source_type"]=="human_feedback"])},ensure_ascii=False),registry,hooks)
                 task.transition("VERIFYING");self.store.save(task)
