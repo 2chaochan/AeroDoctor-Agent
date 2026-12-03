@@ -32,8 +32,6 @@ py -3.13 -m venv .venv
 | MaintNet 航空维修记录 | [原始 CSV](https://people.rit.edu/fa3019/technical/data/maintnet_aviation_dataset_deidentified.csv) | data/raw/maintnet/maintenance.csv |
 | NGAFID 2days | [Zenodo 发布页](https://zenodo.org/records/6624956) · [2days 下载](https://zenodo.org/api/records/6624956/files/2days.tar.gz/content) | 解压到 data/raw/ngafid/2days/；可选，用于真实航班分析 |
 | FAA Powerplant 手册 | [FAA 官方手册入口](https://www.faa.gov/regulations_policies/handbooks_manuals/aviation) | 查找 Aviation Maintenance Technician Handbook–Powerplant，准备下文的逐页 JSONL |
-| learn-claude-code | [上游仓库](https://github.com/shareAI-lab/learn-claude-code/tree/448c75bb596917ad196cc1fb7558f459c5c50fdd) | 可选，references/learn-claude-code/；仅学习参考 |
-| NGAFIDDATASET | [参考代码](https://github.com/hyang0129/NGAFIDDATASET/tree/fa7238636e9bbe3fbe6bbdbae8444f55e62e27ca) | 可选，references/NGAFIDDATASET/；不是运行时依赖 |
 
 已有文件的大小、SHA-256 与固定来源保存在 metadata/download-manifest.json。GGUF 约 5.63 GB，BGE-M3 单份 FP32 权重约 2.27 GB，NGAFID 压缩包约 1.13 GB；下载体积和运行内存不同。当前文字排障不需要下载 mmproj 视觉投影。
 
