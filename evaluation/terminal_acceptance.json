@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "entry": "run.ps1 (no arguments) or app.py chat",
+  "model_backend": "ollama",
+  "retrieval": "bge_m3_faiss",
+  "live_task_id": "T-dd5df1ceb6ef",
+  "sensor_data": "explicitly simulated",
+  "live_checks": [
+    "Natural prompt starts diagnosis",
+    "Tool progress is visible",
+    "Follow-up question uses current evidence",
+    "Exit preserves waiting task",
+    "New process resumes same task",
+    "Metric interpretation and units corrected against tool definition"
+  ],
+  "task_status_after_exit": "WAITING_FEEDBACK",
+  "diagnostic_rounds": 1,
+  "latest_explanation": "根据工具统计，29.9（实际值为29.854898750926452）是合格样本中后1/3油温均值与前1/3油温均值的差值，并非油温与OAT的温差。OAT的单位是摄氏度（degC）。\n\n旧报告中关于“29.9表示油温平均值（202.5°F）与OAT（20°F）之差”的解释是错误的，必须纠正：该数值并非与OAT的差值，且OAT单位并非华氏度。",
+  "regression_tests": {
+    "tests": 45,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "session_file": "runtime/terminal-smoke-session.json",
+  "state_file": "runtime/tasks/T-dd5df1ceb6ef.json",
+  "default_user_session": "runtime/terminal-session.json (not modified by smoke test)",
+  "live_intent_checks": [
+    {
+      "input": "专业人员已确认温度测量装置正常，请继续排查",
+      "intent": {
+        "action": "feedback",
+        "after_ref": "SIM-OIL-AFTER",
+        "case_id": "SIM-OIL",
+        "measurement_normal": true,
+        "message": ""
+      }
+    },
+    {
+      "input": "我已完成处置，使用 SIM-OIL-AFTER 进行复检",
+      "intent": {
+        "action": "assess",
+        "after_ref": "SIM-OIL-AFTER",
+        "case_id": "SIM-OIL",
+        "measurement_normal": false,
+        "message": ""
+      }
+    },
+    {
+      "input": "确认关闭本次任务",
+      "intent": {
+        "action": "confirm",
+        "after_ref": "",
+        "case_id": "SIM-OIL",
+        "measurement_normal": false,
+        "message": "任务已确认关闭。"
+      }
+    }
+  ],
+  "intent_check_scope": "Read-only intent parsing; confirmation used a REVIEW_PENDING context fixture. No task operation was dispatched."
+}

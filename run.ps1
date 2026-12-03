@@ -26,6 +26,6 @@ if (@($tags.models.name) -notcontains 'aerodoctor-qwen:latest') {
     & $ollama create aerodoctor-qwen -f (Join-Path $projectRoot 'config\Modelfile')
     if ($LASTEXITCODE -ne 0) { throw 'Qwen import failed.' }
 }
-if (-not $AppArguments) { $AppArguments = @('demo') }
+if (-not $AppArguments) { $AppArguments = @('chat') }
 & $python -X utf8 (Join-Path $projectRoot 'app.py') @AppArguments
 exit $LASTEXITCODE

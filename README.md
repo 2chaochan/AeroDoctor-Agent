@@ -7,12 +7,14 @@
 当前机器已经配置好项目 `.venv`、本地 Ollama 和模型。请在工程根目录执行：
 
 ```powershell
-.\run.ps1 demo
+.\run.ps1
 .\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --persistent
 .\.venv\Scripts\python.exe -X utf8 -m pytest -q
 ```
 
-`demo` 默认使用真实本地 **Qwen3.5-9B Q4_K_M + BGE-M3 + FAISS**。传感器曲线及预设人工反馈仍为明确标记的模拟，资料来自真实 FAA 与 MaintNet。模拟闭环不是一次真实维修验证。
+不带参数启动会进入持续交互终端，看到 `你 >` 后直接输入 Prompt。默认使用真实本地 **Qwen3.5-9B Q4_K_M + BGE-M3 + FAISS**。不再自动运行 demo，也不自动填写检查反馈、选择维修后记录或确认关闭。
+
+`demo` 仍可通过 `.\run.ps1 demo` 显式运行，用于预设模拟闭环测试。模拟曲线和反馈均明确标记，检索资料来自真实 FAA 与 MaintNet，模拟闭环不是一次真实维修验证。
 
 `run.ps1` 设置当前进程的本地模型路径，必要时启动工作区里的 Ollama 服务，并使用已有 GGUF 创建模型；不会重新下载模型。直接运行 Python 时也可使用已启动的本地服务。只有明确指定 `--backend replay` 才使用脚本模型；只有明确设置 `AERODOCTOR_RETRIEVAL=lexical` 才使用词法基线，生产默认不降级。
 
@@ -20,7 +22,28 @@
 
 预期状态：WAITING_FEEDBACK → WAITING_FEEDBACK → REVIEW_PENDING → CLOSED。分别等待专业检查反馈、处置报告与复检数据、最终人工确认。
 
-## 分步交互
+## 持续交互终端
+
+例如，你可以依次输入下面这些话。每一步由你决定何时继续，不是自动执行的脚本：
+
+```text
+你 > 帮我分析发动机滑油温度异常
+系统会先列出案例并询问用哪份数据。
+你 > 先用模拟数据
+系统调用工具、检索资料，返回候选原因、证据和待核实事项。
+你 > 为什么提出这个原因？请说明依据。
+你 > 专业人员已经确认温度测量装置正常，请继续排查
+你 > 我已完成处置，使用 SIM-OIL-AFTER 进行复检
+你 > 确认关闭本次任务
+```
+
+同一终端保留当前任务与近期对话。普通问句用于解释报告，不会自动记成已完成的检查。没有指定数据时先询问案例；复检需要你明确提供已注册记录；关闭任务必须由你明确确认。当前仍只支持滑油温度这一场景。
+
+常用辅助命令：`/cases` 查看案例，`/status` 查看当前状态，`/evidence E0002` 查看原始证据，`/resume T-...` 恢复指定任务，`/new` 新任务，`/exit` 保存退出。退出不会自动关闭任务，下次启动会恢复上次终端会话。
+
+也可直接执行 `.\.venv\Scripts\python.exe -X utf8 app.py chat`（需 Ollama 已运行）；不带 app.py 子命令同样进入终端。
+
+## 兼容原有分步命令
 
 将 TASK_ID 替换为 start 返回的任务 ID：
 

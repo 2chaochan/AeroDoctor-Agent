@@ -13,11 +13,16 @@ def summarize(rows, profile):
     valid=len(qualified)>=profile["minimum_samples"] and all(
         s["missing_fraction"]<=profile["max_missing_fraction"] for s in stats.values())
     delta=None
+    first_mean=last_mean=None
     if valid:
         n=max(1,len(qualified)//3)
-        delta=fmean(r["E1 OilT"] for r in qualified[-n:])-fmean(r["E1 OilT"] for r in qualified[:n])
+        first_mean=fmean(r["E1 OilT"] for r in qualified[:n])
+        last_mean=fmean(r["E1 OilT"] for r in qualified[-n:])
+        delta=last_mean-first_mean
     return {"samples":len(rows),"qualified_samples":len(qualified),"valid":valid,"channels":stats,
             "oil_temperature_delta":delta,"statistical_flag":delta>profile["relative_rise"] if valid else None,
+            "oil_temperature_first_third_mean":first_mean,"oil_temperature_last_third_mean":last_mean,
+            "oil_temperature_delta_definition":"Last-third mean OilT minus first-third mean OilT among qualified samples. NOT mean OilT minus OAT.",
             "profile":profile["profile"],"threshold":profile["relative_rise"],
             "limitation":profile["threshold_meaning"],
             "selection":"Samples with RPM >= 1800 and IAS >= 50 in dataset/native units; exploratory only."}

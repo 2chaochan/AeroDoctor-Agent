@@ -29,11 +29,14 @@ class Workflow:
         self.profile=json.loads((root/"config/oil_temperature.json").read_text(encoding="utf-8"))
         self.catalog=SensorCatalog(root)
         self.skills=SkillLoader(root/"skills")
+        self.observer=None
 
     def _hooks(self,task):
         self.client.task_id=task.task_id
         hooks=Hooks(self.runtime/"traces"/(task.task_id+".jsonl"))
         hooks.on("PostToolUse",lambda **_:self.store.save(task))
+        if self.observer:
+            hooks.on("PreToolUse",lambda **data:self.observer(data))
         return hooks
 
     def _evidence(self,task,kind,source,content,simulated=False,current=False):
@@ -78,7 +81,8 @@ class Workflow:
             rows=self.catalog.load(before_ref,channels,start,end)
             return self._evidence(task,"sensor_query",before_ref,{"data_ref":before_ref,
                 "channels":channels,"start":start,"end":end,"samples":len(rows),
-                "units":record["units"],"provenance":record["provenance"]},record["simulated"],True)
+                "units":record["units"],"channel_units":record.get("channel_units",{}),
+                "provenance":record["provenance"]},record["simulated"],True)
         def analyze(data_ref):
             e=task.get_evidence(data_ref)
             if e["source_type"]!="sensor_query" or e["case_id"]!=task.case_id:

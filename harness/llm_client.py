@@ -15,11 +15,12 @@ class OllamaClient:
         self.timeout = timeout
         self.trace_path = trace_path or Path(__file__).resolve().parents[1]/"runtime/llm-calls.jsonl"
 
-    def chat(self, role, messages, tools):
+    def chat(self, role, messages, tools, response_schema=None):
         payload = {"model": self.model, "messages": messages, "stream": False,
                    "think": False, "keep_alive": "30m",
                    "options": {"temperature": 0, "seed": 0, "num_ctx": 8192, "num_predict": 2048, "num_thread": 2}}
-        if tools: payload["tools"] = tools
+        if response_schema is not None: payload["format"] = response_schema
+        elif tools: payload["tools"] = tools
         elif role in ("decision", "diagnosis"):
             from agents.verifier import REPORT_SCHEMA
             payload["format"] = REPORT_SCHEMA

@@ -22,6 +22,7 @@ def prepare_demo(root):
                     "E1 OilP":65+math.sin(t/9),"E1 RPM":2400+8*math.sin(t/8),"OAT":20,"IAS":100})
         records[key]={"path":"data/processed/sensors/"+name,"simulated":True,
             "units":"demo_F_psi_rpm_C_knots","comparison_group":"synthetic-oil-v1",
+            "channel_units":{"E1 OilT":"degF","E1 OilP":"psi","E1 RPM":"rpm","OAT":"degC","IAS":"knots"},
             "provenance":"Generated synthetic trace; not an NGAFID flight or aircraft maintenance result."}
     registry={"cases":{"SIM-OIL":{"before_ref":"SIM-OIL-BEFORE","simulated":True}},"records":records}
     p=root/"data/processed/case_registry.json"

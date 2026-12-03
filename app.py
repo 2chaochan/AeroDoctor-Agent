@@ -33,6 +33,8 @@ def main():
     parser=argparse.ArgumentParser(description="AeroDoctor：单场景滑油温度排障闭环")
     parser.add_argument("--check",action="store_true")
     sub=parser.add_subparsers(dest="command")
+    chat=sub.add_parser("chat",help="启动持续交互的 Harness 终端")
+    chat.add_argument("--session",default="terminal",help="会话名称，默认恢复上次终端任务")
     prep=sub.add_parser("prepare",help="构建本地文本索引和模拟数据；可选提取真实航班")
     prep.add_argument("--real",action="store_true")
     prep.add_argument("--vectors",action="store_true",help="构建 BGE-M3 + FAISS 向量索引")
@@ -55,12 +57,21 @@ def main():
     args=parser.parse_args()
     if args.check:return int(check())
     if args.command=="prepare":output(prepare(args.real,args.vectors));return 0
-    if args.command is None:parser.print_help();return 0
+    if args.command is None:args.command="chat";args.session="terminal"
     from harness.state import TaskStore
     store=TaskStore(ROOT/"runtime/tasks")
     if args.command=="status":output(asdict(store.load(args.task_id)));return 0
     if not (ROOT/"data/processed/case_registry.json").exists():prepare()
     if not (ROOT/"data/processed/manual_chunks.jsonl").exists():prepare()
+    if args.command=="chat":
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}",args.session):raise ValueError("Invalid session name")
+        from harness.llm_client import OllamaClient
+        from harness.workflow import Workflow
+        from harness.terminal import Terminal
+        Terminal(Workflow(ROOT,OllamaClient(),"ollama"),
+                 session_path=ROOT/"runtime"/(args.session+"-session.json")).run()
+        return 0
     backend=args.backend
     if backend is None:backend=store.load(args.task_id).backend
     if backend=="replay":
