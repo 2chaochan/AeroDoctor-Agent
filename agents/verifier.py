@@ -1,6 +1,5 @@
 """Semantic verifier plus deterministic provenance/schema checks."""
 from harness.tool_registry import validate
-import re
 SYSTEM = """You are an independent AeroDoctor verifier. You have no tools or mutation permissions.
 Evaluate the supplied report against its evidence. Manual/history is generic background, not a
 current aircraft observation. User feedback is reported evidence, not independently verified fact.
@@ -42,15 +41,6 @@ REPORT_SCHEMA={"type":"object","required":["summary","hypotheses","pending_check
 
 def check_report(task,report):
     validate(report,REPORT_SCHEMA,"report")
-    text = report["summary"] + " " + " ".join(h["description"] for h in report["hypotheses"])
-    if re.search(r"statistically significant|具有统计显著性|统计学显著|显著性检验表明", text, re.I):
-        raise ValueError("This profile performs no significance test. Remove statistical-significance claims; describe only the exploratory trend/flag.")
-    completed={c for e in task.evidence if e["source_type"]=="human_feedback"
-               for c in e["content"].get("completed_checks",[])}
-    if "measurement_normal" in completed and any(re.search(
-            r"calibrat|oil.temperature.sensor|油温传感器|温度测量|测量装置|测温", check, re.I)
-            for check in report["pending_checks"]):
-        raise ValueError("measurement_normal has already been reported. Do not request the same sensor/calibration check again without new contradictory evidence; update pending checks.")
     ids=set(report["evidence_ids"])
     if not ids or not report["hypotheses"] or not report["pending_checks"]:
         raise ValueError("Report needs evidence, unconfirmed hypotheses and pending checks")

@@ -223,21 +223,25 @@ def test_unresolved_semantic_issues_cannot_pass(workflow):
     assert task.status=="FAILED_SAFE"
 
 
-def test_exploratory_profile_cannot_claim_significance(workflow):
+@pytest.mark.parametrize("summary",[
+    "A statistically significant thermal rise was detected.",
+    "No statistically significant conclusion can be drawn from this exploratory profile.",
+    "目前不能认为该变化具有统计显著性。",
+])
+def test_structure_validator_does_not_judge_report_wording(workflow,summary):
+    # Semantic support is assessed separately by the verifier agent, not a phrase blacklist.
     task=start(workflow)
     report={k:task.report[k] for k in ["summary","hypotheses","pending_checks","evidence_ids"]}
-    report["summary"]="A statistically significant thermal rise was detected."
-    with pytest.raises(ValueError,match="no significance test"):
-        check_report(task,report)
+    report["summary"]=summary
+    check_report(task,report)
 
 
-def test_completed_measurement_check_is_not_requested_again(workflow):
+def test_structure_validator_allows_contextual_rechecks(workflow):
     task=start(workflow)
     task.add_evidence("human_feedback","user",{"completed_checks":["measurement_normal"]},True,task.case_id)
     report={k:task.report[k] for k in ["summary","hypotheses","pending_checks","evidence_ids"]}
-    report["pending_checks"]=["Verify oil temperature sensor calibration."]
-    with pytest.raises(ValueError,match="already been reported"):
-        check_report(task,report)
+    report["pending_checks"]=["Recheck oil temperature sensor calibration because new readings conflict with the earlier reported check."]
+    check_report(task,report)
 
 
 def test_ollama_host_accepts_native_host_port(monkeypatch):
