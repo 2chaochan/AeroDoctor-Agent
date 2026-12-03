@@ -1,176 +1,214 @@
-# AeroDoctor · agent-harness
+# AeroDoctor：从零配置与运行
 
-基于 learn-claude-code 的轻量航空发动机辅助排障 Harness。已启用**滑油温度、滑油压力、发动机转速**三个 Skill，共用证据收集 → 候选原因 → 校验 → 人工反馈与恢复 → 复检比较 → 人工确认的流程。
+AeroDoctor 是基于 learn-claude-code 思路实现的轻量飞机发动机辅助排障智能体。当前支持滑油温度、滑油压力、发动机转速三个 Skill，使用本地 Qwen、BGE-M3 和 FAISS 完成证据收集、候选原因分析、人工反馈、复检比较与任务关闭。
 
-## 快速运行
+本文以 **Windows + PowerShell** 为例。所有命令均在克隆后的仓库根目录执行。仓库只包含源码、配置、Skills、测试和验收记录；模型、数据、向量索引、虚拟环境和运行日志需要在本机准备。
 
-当前机器已经配置好项目 `.venv`、本地 Ollama 和模型。请在工程根目录执行：
+## 1. 安装基础环境并克隆
+
+- [Python Windows 下载](https://www.python.org/downloads/windows/)：Python 3.11 或更高版本，安装时启用 Python Launcher。项目已有环境实测使用 Python 3.13。
+- [Git for Windows](https://git-scm.com/download/win)。
+- [Ollama Windows 下载](https://ollama.com/download/windows)，也可在 [官方 Releases](https://github.com/ollama/ollama/releases) 下载 Windows 可移植 ZIP。
+
+Qwen 使用 Ollama 推理，BGE-M3 当前在 CPU 上运行。原机器使用 RTX 3080 10 GB；这不是最低硬件要求。请为模型、解压数据、索引及缓存预留充足磁盘与内存，CPU 推理耗时会明显增加。
 
 ```powershell
-.\run.ps1
-.\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --persistent
-.\.venv\Scripts\python.exe -X utf8 -m pytest -q
+git clone https://github.com/2chaochan/AeroDoctor-Agent.git
+cd AeroDoctor-Agent
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-不带参数启动会进入持续交互终端，看到 `你 >` 后直接输入 Prompt。默认使用真实本地 **Qwen3.5-9B Q4_K_M + BGE-M3 + FAISS**。不再自动运行 demo，也不自动填写检查反馈、选择维修后记录或确认关闭。
+如果安装的是 Python 3.11，将创建环境命令中的 `-3.13` 改为 `-3.11`。无需激活环境，后文始终使用环境内 Python。依赖版本范围见 requirements.txt；它不是完整锁定文件。
 
-`demo` 仍可通过 `.\run.ps1 demo` 显式运行，用于预设模拟闭环测试。模拟曲线和反馈均明确标记，检索资料来自真实 FAA 与 MaintNet，模拟闭环不是一次真实维修验证。
+## 2. 未上传资源与下载地址
 
-`run.ps1` 设置当前进程的本地模型路径，必要时启动工作区里的 Ollama 服务，并使用已有 GGUF 创建模型；不会重新下载模型。直接运行 Python 时也可使用已启动的本地服务。只有明确指定 `--backend replay` 才使用脚本模型；只有明确设置 `AERODOCTOR_RETRIEVAL=lexical` 才使用词法基线，生产默认不降级。
+| 资源 | 下载来源 | 放置位置 / 用途 |
+| --- | --- | --- |
+| Qwen3.5-9B Q4_K_M | [模型页面](https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF) · [固定版本 GGUF](https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/resolve/1379f25c6b505a3fc737bd7818cb09389cf807c1/Qwen3.5-9B-Q4_K_M.gguf) | models/qwen3.5-9b/Qwen3.5-9B-Q4_K_M.gguf |
+| BGE-M3 | [BAAI 官方模型](https://huggingface.co/BAAI/bge-m3/tree/5617a9f61b028005a4858fdac845db406aefb181) | models/bge-m3/，包括权重、tokenizer 和 1_Pooling/config.json |
+| MaintNet 航空维修记录 | [原始 CSV](https://people.rit.edu/fa3019/technical/data/maintnet_aviation_dataset_deidentified.csv) | data/raw/maintnet/maintenance.csv |
+| NGAFID 2days | [Zenodo 发布页](https://zenodo.org/records/6624956) · [2days 下载](https://zenodo.org/api/records/6624956/files/2days.tar.gz/content) | 解压到 data/raw/ngafid/2days/；可选，用于真实航班分析 |
+| FAA Powerplant 手册 | [FAA 官方手册入口](https://www.faa.gov/regulations_policies/handbooks_manuals/aviation) | 查找 Aviation Maintenance Technician Handbook–Powerplant，准备下文的逐页 JSONL |
+| learn-claude-code | [上游仓库](https://github.com/shareAI-lab/learn-claude-code/tree/448c75bb596917ad196cc1fb7558f459c5c50fdd) | 可选，references/learn-claude-code/；仅学习参考 |
+| NGAFIDDATASET | [参考代码](https://github.com/hyang0129/NGAFIDDATASET/tree/fa7238636e9bbe3fbe6bbdbae8444f55e62e27ca) | 可选，references/NGAFIDDATASET/；不是运行时依赖 |
 
-如需重建向量索引：`.\.venv\Scripts\python.exe -X utf8 app.py prepare --vectors`。来源及模型配置相同的索引会直接复用。首次建库较慢，正常查询只编码 Query。
+已有文件的大小、SHA-256 与固定来源保存在 metadata/download-manifest.json。GGUF 约 5.63 GB，BGE-M3 单份 FP32 权重约 2.27 GB，NGAFID 压缩包约 1.13 GB；下载体积和运行内存不同。当前文字排障不需要下载 mmproj 视觉投影。
 
-预期状态：WAITING_FEEDBACK → WAITING_FEEDBACK → REVIEW_PENDING → CLOSED。分别等待专业检查反馈、处置报告与复检数据、最终人工确认。
+### 下载 Qwen、BGE-M3 与 MaintNet
 
-## 持续交互终端
+下面使用 Hugging Face 的下载库，将模型直接写入工程目录，不要求安装 Git LFS。
 
-例如，你可以依次输入下面这些话。每一步由你决定何时继续，不是自动执行的脚本：
+```powershell
+.\.venv\Scripts\python.exe -m pip install huggingface_hub
+New-Item -ItemType Directory -Force models/qwen3.5-9b, models/bge-m3, data/raw/maintnet, data/raw/manuals, runtime | Out-Null
+.\.venv\Scripts\python.exe -c "from huggingface_hub import hf_hub_download; hf_hub_download('lmstudio-community/Qwen3.5-9B-GGUF', 'Qwen3.5-9B-Q4_K_M.gguf', revision='1379f25c6b505a3fc737bd7818cb09389cf807c1', local_dir='models/qwen3.5-9b')"
+.\.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('BAAI/bge-m3', revision='5617a9f61b028005a4858fdac845db406aefb181', local_dir='models/bge-m3', allow_patterns=['*.json','*.model','pytorch_model.bin','1_Pooling/*','README.md'])"
+Invoke-WebRequest 'https://people.rit.edu/fa3019/technical/data/maintnet_aviation_dataset_deidentified.csv' -OutFile data/raw/maintnet/maintenance.csv
+```
+
+不要把 BGE-M3 压缩包直接放入模型目录就开始运行。代码需要可直接读取的 pytorch_model.bin、config.json、tokenizer 文件及 1_Pooling/config.json。若通过网页下载，保持上述目录层级。
+
+### FAA 手册：必须单独准备
+
+原机器的 FAA_Powerplant_TXT_RAG.zip 是项目所有者提供的整理包，**没有公开下载链接，也未上传到本仓库**。官方 PDF 可以从上表 FAA 页面获取，但仓库当前没有 PDF 转换命令。只有 PDF 或普通 TXT 时，不能直接执行建库，需要先整理成下述逐页 JSONL。
+
+已有整理包时，将内容解压到 data/raw/manuals/，避免多套一层目录。建库实际读取：
 
 ```text
-你 > 帮我分析发动机滑油温度异常
-系统会先列出案例并询问用哪份数据。
-你 > 先用模拟数据
-系统调用工具、检索资料，返回候选原因、证据和待核实事项。
-你 > 为什么提出这个原因？请说明依据。
-你 > 专业人员已经确认温度测量装置正常，请继续排查
-你 > 我已完成处置，使用 SIM-OIL-AFTER 进行复检
-你 > 确认关闭本次任务
+data/raw/manuals/FAA-H-8083-32B_Powerplant_pages.jsonl
 ```
 
-同一终端保留当前任务与近期对话。普通问句用于解释报告，不会自动记成已完成的检查。没有指定数据时先询问案例；复检需要你明确提供已注册记录；关闭任务必须由你明确确认。终端由 Qwen 根据 Skill 目录选择分析主题，主题不明确时先澄清。
+每行一个 JSON 对象，UTF-8 编码，例如（内容为格式示例）：
 
-三个 Skill 均可直接用自然语言启动：
+```json
+{"pdf_page": 1, "printed_page": "1-1", "chapter": "Chapter 1: Aircraft Engines", "source_url": "填写该页实际来源的 FAA PDF URL", "text": "填写这一页的原文，保留页码与来源对应关系"}
+```
 
-| Skill | 示例 Prompt | 配套模拟案例 | 工具提供的探索性指标 |
-| --- | --- | --- | --- |
-| engine-temperature | 用模拟数据分析发动机滑油温度异常 | SIM-OIL | 油温后段均值减前段均值 |
-| oil-pressure | 用模拟滑油压力数据分析油压持续下降 | SIM-PRESSURE | 油压后段均值减前段均值 |
-| engine-speed | 用模拟转速数据排查发动机转速波动 | SIM-RPM | RPM 总体标准差除以均值绝对值 |
+必需字段为 pdf_page、chapter、source_url、text；printed_page 可选。chapter 必须以 `Chapter 1:`、`Chapter 2:`、`Chapter 6:` 或 `Chapter 10:` 开头，当前索引器只接收这四章，并过滤少于 100 字符的页面。请按实际手册版本标注章名、PDF 页码与来源；不要为了让程序通过填入示例内容或编造引用。其他版本可以使用，但不能宣称与原验收语料一致。
 
-指标、通道、工况筛选和分析阈值由 `config/*.json` 注册；统计指标不映射成固定故障结论。主控使用任务的 skill_id 加载专业说明，三个主题没有各自独立的 Agent Loop 或状态机。当前一次任务选择一个主分析主题，可用 /new 切换主题；已保存任务恢复时使用原来的场景配置。
+整理包中的 Powerplant_RAG.txt 与 chapters_txt 可保留作阅读参考；当前建库以逐页 JSONL 为准。**缺少这个文件时，真实 RAG、模拟闭环和当前测试套件都无法完整运行**，需先获得整理包或自行转换官方手册。
 
-每组模拟案例都有 BEFORE、AFTER、PERSIST 记录。AFTER 是预设较稳定的模拟记录，PERSIST 用于验证异常仍在时回到诊断，不能用于宣称真实维修有效。
+### NGAFID：首次跑通可暂不下载
 
-常用辅助命令：`/cases` 查看案例，`/status` 查看当前状态，`/evidence E0002` 查看原始证据，`/resume T-...` 恢复指定任务，`/todos` 查看计划，`/memory` 查看工作记忆，`/new` 新任务，`/exit` 保存退出。退出不会自动关闭任务，下次启动会恢复上次终端会话。
-
-也可直接执行 `.\.venv\Scripts\python.exe -X utf8 app.py chat`（需 Ollama 已运行）；不带 app.py 子命令同样进入终端。
-
-## 兼容原有分步命令
-
-将 TASK_ID 替换为 start 返回的任务 ID：
+模拟传感器曲线由代码生成，但仍使用真实 FAA/MaintNet 知识库。需要真实航班时再执行：
 
 ```powershell
-.\run.ps1 start --case SIM-OIL --message "请分析发动机滑油温度异常"
-.\run.ps1 feedback TASK_ID --text "模拟：测量装置正常" --measurement-normal --simulated
-.\run.ps1 assess TASK_ID --after SIM-OIL-AFTER --disposition "模拟：专业人员完成检查及处置" --simulated
-.\run.ps1 confirm TASK_ID --note "人工确认模拟回放结果"
-.\run.ps1 status TASK_ID
+New-Item -ItemType Directory -Force data/raw/ngafid | Out-Null
+Invoke-WebRequest 'https://zenodo.org/api/records/6624956/files/2days.tar.gz/content' -OutFile data/raw/ngafid/NGAFID-2days.tar.gz
+tar -xzf data/raw/ngafid/NGAFID-2days.tar.gz -C data/raw/ngafid
 ```
 
-反馈命令默认沿用任务 backend，支持跨进程恢复。runtime/tasks 保存状态及累计证据，runtime/traces 保存角色、工具参数、结果状态和耗时。SIM-OIL-PERSIST 用于验证异常仍存在时回到诊断；无可靠配对、单位或可比工况时进入 INCONCLUSIVE。
+确认解压后有 `data/raw/ngafid/2days/flight_header.csv`、`stats.csv`、`flight_data.pkl`。真实数据提取只接受项目约定的本地数组数据，不要替换成来源不明的 pickle。
 
-## 真实模型接口
+## 3. 启动 Ollama 并导入 Qwen
 
-实现使用 [Ollama 原生 /api/chat](https://docs.ollama.com/api/chat) 和 [tool calling](https://docs.ollama.com/capabilities/tool-calling)，无需 Anthropic Key。Ollama 已安装在 `runtime/ollama`，模型库在 `models/ollama`，本地模型名称为 `aerodoctor-qwen`。
-
-需要手动调用或设置其他已配置模型时，可使用 `AERODOCTOR_MODEL` 指定名称，并执行：
+推荐新机器先使用系统安装的 Ollama。打开一个单独的 PowerShell，在仓库根目录执行：
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 app.py demo --backend ollama
+$env:OLLAMA_MODELS = Join-Path (Get-Location) 'models/ollama'
+$env:OLLAMA_HOST = '127.0.0.1:11434'
+ollama serve
 ```
 
-默认模型 `aerodoctor-qwen`，服务地址可通过 OLLAMA_HOST 设置，默认 http://localhost:11434。本地导入文件为 `config/Modelfile`；文本排障不需要视觉投影。Qwen 使用 GPU，BGE-M3 使用 CPU。
+保持该窗口运行。如果 11434 已被 Ollama 桌面服务占用，可以使用现有服务；模型将保存在该服务自己的模型库中。环境变量必须设置在服务启动之前才会影响服务。
 
-调用失败会保存 FAILED_SAFE，不自动改用脚本。实际工具调用、诊断/主控/校验三个角色及完整模拟闭环已使用真实 Qwen 进行集成实测。实测报告见 `evaluation/acceptance.json`，任务快照及模型原始响应日志在报告标明的 runtime 路径中。之前的脚本回放报告可在 Git 历史中查看。
+另开一个 PowerShell，进入仓库目录：
 
-## 真实数据与检索
+```powershell
+$env:OLLAMA_HOST = '127.0.0.1:11434'
+ollama create aerodoctor-qwen -f config/Modelfile
+ollama list
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
+```
+
+确认模型列表中存在 aerodoctor-qwen。Modelfile 已指向 models/qwen3.5-9b 下的 GGUF，默认上下文 8192。导入方式参见 [Ollama 官方文档](https://docs.ollama.com/import)。若提示不支持模型架构，检查 Ollama 版本并更新。
+
+仓库的 run.ps1 自动启动路径固定为 `runtime/ollama/ollama.exe`。使用可移植版时，把官方 Windows ZIP **完整解压**到 runtime/ollama，保留随包的依赖目录；仅复制 exe 可能缺失运行库。使用系统安装版时，先按上述方法手动启动并导入模型，再执行后文 Python 入口即可。
+
+## 4. 生成传感器数据并建立 RAG
+
+确认 FAA JSONL、MaintNet CSV 与 BGE-M3 权重就位，再执行：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 app.py prepare --vectors
+```
+
+此命令生成三个主题的模拟传感器记录、文本片段和两份 FAISS 向量索引。首次 CPU 编码可能耗时较长；相同来源及编码配置的索引可复用。原环境生成 816 个手册片段、6169 条维修案例；自备手册可能得到不同数量。
+
+需要真实 NGAFID 航班时，解压数据后执行：
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 app.py prepare --real --vectors
-.\run.ps1 start --case NGAFID-15242 --message "请分析发动机滑油温度异常"
 ```
 
---real 从固定的本地 NGAFID 数组 pickle 提取航班 15242，包含 8,622 个采样点、23 个原始通道，导出当前场景需要的五个通道。使用限定 NumPy 数组类型的 Unpickler，不接受任意上传 pickle。
+当前提取 NGAFID-15242。原生单位尚未审核、没有可信维修前后配对，因此真实航班只能用于部分数据分析。压力和 RPM 字段存在不代表已验证对应故障；当前真实数据不支持宣称真实维修闭环成功。
 
-- 本地头表 11,446 条，其中滑油冷却器维修标签 139 条，以本地发行版统计为准。
-- 标签仅保存在评测文件，诊断无读取工具。MaintNet 不与当前航班自动联表。
-- 无可验证维修配对键，真实航班仅进入 PARTIAL_DATA，原生单位尚未审核。
-- 已提取航班未检出当前相对升温模式；维修标签不代表传感器一定呈现可检出的异常。
-- Profile 使用首尾三分之一均值差及简单工况筛选，属于探索性统计，不是机型运行限制。
-- 默认检索为 **BGE-M3 + FAISS**：本地权重、CLS pooling、L2 归一化、1024 维向量，归一化内积对应余弦相似度；不依赖外部推理服务。
-- FAA 第 1、2、6、10 章共 816 个片段，保留原始页码、章节及偏移。MaintNet 6,169 条记录按问题向量化，返回相似问题与对应处置原文。
-- 两份向量索引保存在 data/vector_store，各有来源/索引 SHA-256 和编码配置清单；缺失、损坏或过期会要求重建，不会静默改用词法检索。
-- BGE-M3 从 models/bge-m3 离线加载，当前已实际编码并完成跨语言查询验证。
-- 单元测试使用显式词法或小型向量替身以保持快速，真实 Qwen/BGE 由独立 live_check 端到端验收；两类结果分开记录。
+## 5. 启动交互式 Harness
 
-## 当前 Harness 机制
-
-### Hooks
-
-统一记录 UserPromptSubmit、Start、PreToolUse、PostToolUse、ToolError、Stop、Error、LoopEnd、PreCompact、PostCompact。PreToolUse 可返回拒绝决策，Stop 可要求继续一轮（仍受轮次上限约束）。任务在工具调用后及最终报告接受时保存；异常与循环结束写入追踪。钩子是 Python 回调，不执行任意外部 shell 脚本。
-
-### Permissions
-
-角色白名单在工具执行入口强制检查，参数通过 schema 校验；隐藏工具不代表放弃执行检查。主控负责路由、人工反馈、待办和工作记忆；诊断角色负责领域数据和证据读取；校验角色没有工具权限。已有案例隔离、证据 ID 检查和最终人工确认继续有效。当前没有设备控制或外部修改工具，因此没有增加一套无人使用的审批平台。
-
-### TodoWrite
-
-主控可调用 todo_write/todo_read，最多 20 项、同时最多 1 项 in_progress。仅在显式计划有帮助时使用，不要求每次调查都建表或固定频率更新。pending/in_progress/completed 记录智能体工作进度，不证明专业人员完成了实物检查。计划与任务一起保存、恢复，终端用 `/todos` 查看。
-
-### Memory
-
-主控可用 memory_write/memory_read 保存和分页读取带证据引用的工作笔记；每任务最多 20 条。恢复同一任务时会注入近期笔记，终端用 `/memory` 查看。笔记标记为 unverified_working_note，N 编号不能充当 E 编号证据。当前实现的是**跨进程、同任务的工作记忆**，没有自动把未确认诊断写成跨飞机的长期经验库；长期记忆的审核、过期和纠错机制暂不扩展。
-
-### Context compact
-
-每次 Agent Loop 模型调用前估算消息与工具 schema 的输入开销；超过 6144 的近似 token 预算时，先把原始消息与工具结果归档到 runtime/context/任务ID，再缩短长文本，必要时移除完整的中间交互轮次。保留系统说明、当前任务请求、结果 envelope、证据编号、近期交互和任务快照。原始证据仍在任务文件，可用 read_evidence 分页读取；read_context 可按归档引用分页恢复工具结果或历史消息。最新分页读取不会立刻再次压成摘要。
-
-预算是字符估算，不是 Qwen tokenizer 的精确计数；初始请求本身超预算时明确报错。当前没有额外模型总结调用或手动 compact 工具。终端意图路由和普通报告解释仍使用各自受限的近期历史，不宣称任意长会话都能无限保真。
-
-本轮验证见 `evaluation/harness_acceptance.json`：69 项测试通过；真实本地 Qwen + BGE-M3/FAISS 完成带待办、工作记忆、跨进程恢复的模拟闭环。成功的实测任务未触发压缩，压缩与分页读回由针对性测试验证。联调中两次工具选择失败及通用接口修复也记录在报告中。
-
-以上约束控制工具权限、参数、引用、存储和资源预算。故障假设、专业检查选择和回答措辞仍由模型结合 Skill 与证据生成，未恢复具体句式黑名单。
-
-## learn-claude-code 来源与适配
-
-上游 shareAI-lab/learn-claude-code，固定 commit 448c75bb596917ad196cc1fb7558f459c5c50fdd。
-
-| 上游机制 | 本工程 |
-| --- | --- |
-| s01/s02 模型—工具—结果循环与 handler 分发 | harness/agent_loop.py、tool_registry.py，适配 Ollama 消息 |
-| s03/s04 权限与生命周期事件 | 角色白名单、参数检查、Pre/PostToolUse 与追踪 |
-| s06 独立上下文子智能体 | subagent.py；同一客户端，诊断与校验各有独立消息 |
-| s07 SkillLoader | 从上游类直接适配，保留目录发现、frontmatter、按需加载 |
-| s05 TodoWrite | 主控按需维护任务计划，随任务快照持久化 |
-| s08 上下文压缩 | 超预算先归档，再压缩工具结果及完整历史轮次，支持按需读回 |
-| s09 Memory | 借鉴持久化及按需读取；当前限定为任务内工作记忆，未照搬跨任务学习 |
-| s15 集成思想 | 小型业务状态机连接上述机制，未复制完整课程运行时 |
-
-完整上游保留在 references/learn-claude-code，适配代码的 MIT 声明在 harness/UPSTREAM_LICENSE。航空工具、业务状态机、角色 Prompt、回放器和测试为新增代码。未引入其他 Agent 平台、团队调度或额外服务框架。
-
-## 目录与当前范围
-
-harness 是执行核心；agents 仅定义角色及校验；tools 是领域函数；rag 提供文本索引和检索；evaluation 提供数据准备及脚本模型替身；tests 验证闭环、恢复、证据、权限和故障边界。
-
-data/raw 保留原始资源，processed 保存可重建索引、CSV 和隔离评测标签。模型、安装包、参考仓库、大文件与 runtime 不进入 Git。
-
-三个 Skill 均已接入工具、向量 RAG、本地 Qwen 和复检流程。压力下降和转速波动的闭环实测分别记录在 `evaluation/oil_pressure_acceptance.json`、`evaluation/engine_speed_acceptance.json`。
-
-真实数据覆盖仍有限：本地 2days 子集的 `oil leak/pressure issue` 标签计数为 0，`engine idle/rpm issue` 为 162；有传感器字段并不代表有已验证的对应故障。现已提取的真实航班仍是 NGAFID-15242，没有可信前后配对、单位未审核，因此只能做部分数据分析，不能声称两个新 Skill 已完成真实维修验证。RPM 默认工况筛选偏向飞行中窗口，不覆盖怠速故障验证。
-
-当前提供命令行入口、向量 RAG 和真实本地模型；未加入 Web UI、实际维修执行或上述范围外的其他场景。项目许可证待所有者选择，第三方资源遵循原始许可。
-
-分别复测两个新 Skill：
+系统 Ollama 已运行时：
 
 ```powershell
+$env:OLLAMA_HOST = 'http://127.0.0.1:11434'
+$env:AERODOCTOR_MODEL = 'aerodoctor-qwen'
+$env:AERODOCTOR_RETRIEVAL = 'dense'
+.\.venv\Scripts\python.exe -X utf8 app.py chat
+```
+
+工作区可移植 Ollama 已配置时，也可执行 `powershell -ExecutionPolicy Bypass -File .\run.ps1`。该脚本会设置本地模型配置，必要时启动工作区服务。
+
+看到 `你 >` 后输入自己的 Prompt，例如：
+
+```text
+用模拟数据分析发动机滑油温度异常
+请说明你的候选原因及其证据
+先列出排查计划，保存一条有证据引用的工作笔记
+专业人员报告测量装置正常，请继续分析
+我已完成处置，使用 SIM-OIL-AFTER 进行复检
+确认关闭本次任务
+```
+
+也可以 `/new` 后输入“用模拟数据分析滑油压力持续下降”或“用模拟数据分析发动机转速波动”。三个模拟案例分别为 SIM-OIL、SIM-PRESSURE、SIM-RPM，各有 -AFTER 和 -PERSIST 复检记录。模拟曲线及人工报告不会被当作真实维修验证。
+
+| 命令 | 用途 |
+| --- | --- |
+| /help、/cases | 查看帮助、已注册案例 |
+| /status、/evidence E0001 | 查看任务与原始证据 |
+| /todos、/memory | 查看工作计划、任务工作记忆 |
+| /resume T-任务编号 | 恢复已保存任务 |
+| /new、/exit | 新建任务、保存退出 |
+
+反馈由用户提供，关闭需要显式确认。退出不会关闭任务，下次启动可恢复终端会话。任务状态、证据和上下文归档保存在 runtime/，默认不上传 Git。
+
+## 6. 验证安装
+
+### 单元与集成测试
+
+完成手册和 MaintNet 准备后：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m pytest -q
+```
+
+测试使用显式词法检索或小型替身，不要求启动 Qwen，但当前测试仍会读取本地真实语料。此前环境通过 69 项测试，不能直接视为新机器已通过。
+
+### 真实 Qwen + RAG 闭环
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --persistent
 .\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --skill oil-pressure --persistent
 .\.venv\Scripts\python.exe -X utf8 -m evaluation.live_check --skill engine-speed --persistent
 ```
 
-模型原生工具调用若停在无效报告上，Harness 会使用同一模型的结构化工具选择接口，先由模型选择工具名称，再按照该工具 schema 生成参数。权限、参数、证据校验不变，工具顺序和候选原因仍由模型决定；不会用脚本结果替代模型输出。
+这些是自动验收入口，使用真实本地模型与向量检索、预设模拟传感器和反馈，最终应到 CLOSED。日常交互使用 app.py chat。验收会写入 runtime 并更新 evaluation 下对应报告；已有报告记录的是原机器实测。
 
-## 环境重建
+`app.py --check` 是归档完整性检查，仍包含可选视觉投影、额外手册文件和 NGAFID 的检查项；缺少这些可选项时，它不适合作为文字模拟流程能否启动的唯一判断。
 
-Python 3.11+。本次实际使用 Python 3.13，CPU PyTorch 2.15.0、Transformers 4.57.6、FAISS 1.16.0；其余约束见 requirements.txt。重新建立环境时，先从 PyTorch 官方 CPU wheel 源安装 torch，再安装 requirements.txt，可避免无意安装大型 CUDA 版 PyTorch。GPU 推理由 Ollama 自带库负责。
+## 7. 常见配置问题
 
-Ollama Windows 安装方式及本地 GGUF 导入分别参见 [官方 Windows 文档](https://docs.ollama.com/windows) 和 [模型导入文档](https://docs.ollama.com/import)。BGE 编码方式参照 [BAAI 模型卡](https://huggingface.co/BAAI/bge-m3) 及本地 Pooling/Normalize 配置。
+| 现象 | 检查方法 |
+| --- | --- |
+| 找不到 .venv / Python | 在仓库根目录创建环境，使用 .venv 内 Python |
+| Ollama 连接失败 | 检查服务、11434 端口及 OLLAMA_HOST；先确认 /api/tags 返回正常 |
+| Local Ollama installation is missing | run.ps1 找不到工作区可移植版本；改用已运行的系统服务及 Python 入口 |
+| 模型不存在 | 在当前 Ollama 服务执行 create，确认模型名是 aerodoctor-qwen |
+| 手册或 maintenance.csv 不存在 | 按第 2 节准备原始语料；配置文件中的状态文字不代表文件已经下载 |
+| BGE 加载失败 | 检查权重、tokenizer、Pooling 文件是否完整解压，目录是否多套一层 |
+| 向量索引缺失、校验失败或过期 | 重新执行 prepare --vectors；默认不会悄悄降级为词法检索 |
+| FAILED_SAFE | 查看 runtime/tasks 的 error 及 runtime/traces；修复服务或数据问题后重新开始任务 |
+| 上下文超预算 | 缩小单次请求；自动压缩使用字符估算，不承诺任意长度输入都可接收 |
+
+## 8. 工程结构与机制
+
+- harness/：工具循环、角色权限、生命周期 Hooks、子智能体、上下文管理、状态、待办与工作记忆。
+- agents/、skills/、tools/：角色说明、专业知识封装和数据/检索工具。
+- rag/：BGE-M3 编码、索引构建和检索；data/processed 与 data/vector_store 可重新生成。
+- evaluation/、tests/：独立真实模型验收、测试替身和测试。
+
+主控按需使用 TodoWrite；工作记忆带证据引用、限定当前任务并随快照恢复。上下文超预算时先归档再缩短，支持分页读回。权限与 schema 管理工具边界；候选原因和检查选择仍由模型结合 Skill 与证据生成。
+
+上游固定版本为 learn-claude-code 448c75bb596917ad196cc1fb7558f459c5c50fdd，参考 s01/s02 工具循环、s03 权限、s04 Hooks、s05 TodoWrite、s06 子智能体、s07 Skills、s08 压缩和 s09 Memory。上游 MIT 声明保存在 harness/UPSTREAM_LICENSE，其他资源见 THIRD_PARTY_NOTICES.md。当前不自动构建跨飞机长期诊断经验库，也不提供实际维修执行或适航放行功能。
+
+请保留数据集、模型和手册的原始来源及许可说明。仓库的 LICENSE 尚待项目所有者选择。
