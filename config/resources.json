@@ -1,0 +1,17 @@
+{
+  "paths_relative_to": "project root (directory containing app.py)",
+  "maintnet": "data/raw/maintnet/maintenance.csv",
+  "ngafid_header": "data/raw/ngafid/2days/flight_header.csv",
+  "ngafid_stats": "data/raw/ngafid/2days/stats.csv",
+  "ngafid_flight_data": "data/raw/ngafid/2days/flight_data.pkl",
+  "manual_rag_text": "data/raw/manuals/FAA-H-8083-32B_Powerplant_RAG.txt",
+  "manual_pages": "data/raw/manuals/FAA-H-8083-32B_Powerplant_pages.jsonl",
+  "manual_chapters": "data/raw/manuals/chapters_txt",
+  "embedding_model": "models/bge-m3",
+  "qwen_gguf": "models/qwen3.5-9b/Qwen3.5-9B-Q4_K_M.gguf",
+  "vision_projector": "models/qwen3.5-9b/mmproj-Qwen3.5-9B-BF16.gguf",
+  "processed": "data/processed",
+  "vector_store": "data/vector_store",
+  "ollama_base_url": "http://localhost:11434",
+  "ollama_status": "not configured by workspace setup; GGUF not imported"
+}

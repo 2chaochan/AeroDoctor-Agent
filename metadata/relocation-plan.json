@@ -1,0 +1,72 @@
+[
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\learn-claude-code.zip",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\references\\learn-claude-code\\source.zip",
+    "bytes": 1435440
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\NGAFIDDATASET.zip",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\references\\NGAFIDDATASET\\source.zip",
+    "bytes": 64663
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\maintnet_aviation_dataset_deidentified.csv",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\data\\raw\\maintnet\\maintenance.csv",
+    "bytes": 504992
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\NGAFID-2days.tar.gz",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\data\\raw\\ngafid\\NGAFID-2days.tar.gz",
+    "bytes": 1133631195
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\FAA_Powerplant_TXT_RAG.zip",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\data\\raw\\manuals\\FAA_Powerplant_TXT_RAG.zip",
+    "bytes": 2173143
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\BGE-M3-FP32.zip",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\models\\bge-m3\\BGE-M3-FP32.zip",
+    "bytes": 2295437701
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\Qwen3.5-9B-Q4_K_M.gguf",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\models\\qwen3.5-9b\\Qwen3.5-9B-Q4_K_M.gguf",
+    "bytes": 5627044256
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\mmproj-Qwen3.5-9B-BF16.gguf",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\models\\qwen3.5-9b\\mmproj-Qwen3.5-9B-BF16.gguf",
+    "bytes": 921704480
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\Git-2.56.1.2-64-bit.exe",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\installers\\Git-2.56.1.2-64-bit.exe",
+    "bytes": 75244576
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\OllamaSetup-v0.40.19.exe",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\installers\\OllamaSetup-v0.40.19.exe",
+    "bytes": 1953925384
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\python-3.11.9-amd64.exe",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\installers\\python-3.11.9-amd64.exe",
+    "bytes": 26216840
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\download-manifest.json",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\metadata\\download-manifest.json",
+    "bytes": 8056
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\ollama-download-manifest.json",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\metadata\\ollama-download-manifest.json",
+    "bytes": 292
+  },
+  {
+    "from": "U:\\项目经历\\AeroDoctor\\下载说明.txt",
+    "to": "U:\\项目经历\\AeroDoctor\\agent-harness\\metadata\\下载说明-归档前.txt",
+    "bytes": 1224
+  }
+]

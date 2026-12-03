@@ -1,0 +1,157 @@
+{
+  "status": "passed",
+  "sha256_checks": [
+    {
+      "file": "references/NGAFIDDATASET/source.zip",
+      "bytes": 64663,
+      "sha256": "8459bae20b713e3a730e2a6e50a356f04d4fab587405297298f4d7d382fe335d",
+      "passed": true
+    },
+    {
+      "file": "references/learn-claude-code/source.zip",
+      "bytes": 1435440,
+      "sha256": "db584df1cca6b5dc68b58d25702dd129d00cae67306ce8f0e53c58ea16dc7e68",
+      "passed": true
+    },
+    {
+      "file": "data/raw/maintnet/maintenance.csv",
+      "bytes": 504992,
+      "sha256": "a70daa27ba9c44a68617d69be1352be7fde003145ca142cbe0b7b51e197c6c3a",
+      "passed": true
+    },
+    {
+      "file": "installers/python-3.11.9-amd64.exe",
+      "bytes": 26216840,
+      "sha256": "5ee42c4eee1e6b4464bb23722f90b45303f79442df63083f05322f1785f5fdde",
+      "passed": true
+    },
+    {
+      "file": "installers/Git-2.56.1.2-64-bit.exe",
+      "bytes": 75244576,
+      "sha256": "4666c08263a3d9e2b2631cc27a4b4b4fac67ce9815470b8fe10219dc09bd8b1f",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/1_Pooling/config.json",
+      "bytes": 191,
+      "sha256": "e54c164a07274f2eb45bb724f54a79d1efcc90c41573887cd9a29aeee0597352",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/README.md",
+      "bytes": 15822,
+      "sha256": "0b81ccf9134e5874d620a86e6905062ea999e779c34eb1a7e65eaeb7fe00e450",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/colbert_linear.pt",
+      "bytes": 2100674,
+      "sha256": "19bfbae397c2b7524158c919d0e9b19393c5639d098f0a66932c91ed8f5f9abb",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/config.json",
+      "bytes": 687,
+      "sha256": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/config_sentence_transformers.json",
+      "bytes": 123,
+      "sha256": "1eef72430e7194a1e59680e635aed81ffa083f05668dbc5bb1c56c04c0999c38",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/modules.json",
+      "bytes": 349,
+      "sha256": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+      "passed": true
+    },
+    {
+      "file": "models/qwen3.5-9b/mmproj-Qwen3.5-9B-BF16.gguf",
+      "bytes": 921704480,
+      "sha256": "330d17547bfdbcd0e7a0cb3f4b06b4ceeac0aaa1e449122d9d66ef957aeb74b3",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/sentence_bert_config.json",
+      "bytes": 54,
+      "sha256": "eb9b44b13c0f52a3b3685c3b1cbdea1ba8b04bea123b98f61610048940776eb1",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/sentencepiece.bpe.model",
+      "bytes": 5069051,
+      "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/sparse_linear.pt",
+      "bytes": 3516,
+      "sha256": "45c93804d2142b8f6d7ec6914ae23a1eee9c6a1d27d83d908a20d2afb3595ad9",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/special_tokens_map.json",
+      "bytes": 964,
+      "sha256": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/tokenizer.json",
+      "bytes": 17098108,
+      "sha256": "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/tokenizer_config.json",
+      "bytes": 444,
+      "sha256": "a62b2b6784f990259fddef5f16388693a8043be4f69179e6a5257eeb3f9abac4",
+      "passed": true
+    },
+    {
+      "file": "data/raw/ngafid/NGAFID-2days.tar.gz",
+      "bytes": 1133631195,
+      "sha256": "68ac10009dcfb90a44ce9b3869eff341b99ea0d0df29dc4e0d913839617c0bb8",
+      "passed": true
+    },
+    {
+      "file": "installers/OllamaSetup-v0.40.19.exe",
+      "bytes": 1953925384,
+      "sha256": "8b5714e2516809bd8b95d136d42846df2d98b87df514cd5508eb69b5e5f43143",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/pytorch_model.bin",
+      "bytes": 2271145830,
+      "sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+      "passed": true
+    },
+    {
+      "file": "models/qwen3.5-9b/Qwen3.5-9B-Q4_K_M.gguf",
+      "bytes": 5627044256,
+      "sha256": "cd76ec205963b3b33350093e6904d9de16c4e666fd104e1f632d25c7f15f2a13",
+      "passed": true
+    },
+    {
+      "file": "models/bge-m3/BGE-M3-FP32.zip",
+      "bytes": 2295437701,
+      "sha256": "d9246512024c60015355b9307f0f06b8ccdb7119d05fbd3efe3ccc9b26c07b16",
+      "passed": true
+    },
+    {
+      "file": "data/raw/manuals/FAA_Powerplant_TXT_RAG.zip",
+      "bytes": 2173143,
+      "sha256": "8a129f6c22954436e1536334e28a625df455fe3c32deb2f420b1b84429153ebe",
+      "passed": true
+    }
+  ],
+  "maintnet_records": 6169,
+  "relocation": "sources moved; resource hashes and sizes unchanged; metadata manifests rebased intentionally",
+  "app_resource_check": "passed",
+  "python_syntax": "passed",
+  "skill_format_checks": "all three passed using Python UTF-8 mode",
+  "diagnostic_implementation": "skeleton only",
+  "processed_data": "not generated",
+  "vector_indexes": "not generated"
+}

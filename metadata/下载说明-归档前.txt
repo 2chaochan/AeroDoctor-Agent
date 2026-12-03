@@ -1,0 +1,18 @@
+﻿AeroDoctor 下载清单：9/9 已准备（仅下载，未安装）
+保存目录：U:\项目经历\AeroDoctor
+
+1. learn-claude-code.zip：shareAI-lab 官方仓库快照
+2. OllamaSetup-v0.40.19.exe：Windows 安装包，签名有效
+3. Qwen3.5-9B-Q4_K_M.gguf：LM Studio 社区量化版，5,627,044,256 字节
+   mmproj-Qwen3.5-9B-BF16.gguf：配套视觉投影文件，921,704,480 字节
+   两文件合计约 6.55 GB，均已核对 Hugging Face 发布的 SHA-256
+4. BGE-M3-FP32.zip：BAAI/bge-m3 权重、tokenizer、配置和辅助权重；解压后使用
+5. maintnet_aviation_dataset_deidentified.csv：MaintNet 官方原始匿名数据，6,169 条记录
+6. NGAFID-2days.tar.gz：仅 2days 子集，1,133,631,195 字节；已通过 Zenodo MD5 校验
+7. FAA_Powerplant_TXT_RAG.zip：用户已提供，保留原文件，已通过 ZIP 完整性检查
+8. NGAFIDDATASET.zip：hyang0129 官方参考代码快照
+9. python-3.11.9-amd64.exe 与 Git-2.56.1.2-64-bit.exe：Windows x64 安装包，签名有效
+
+资源来源、固定版本和 SHA-256 详见 download-manifest.json。
+MaintNet 来源要求：使用数据时引用并致谢 MaintNet。
+未安装软件、未启动服务、未建立工程目录。

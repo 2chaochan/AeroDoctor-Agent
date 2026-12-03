@@ -1,0 +1,10 @@
+[
+  {
+    "file": "installers/OllamaSetup-v0.40.19.exe",
+    "bytes": 1953925384,
+    "sha256": "8b5714e2516809bd8b95d136d42846df2d98b87df514cd5508eb69b5e5f43143",
+    "source": "https://github.com/ollama/ollama/releases/download/v0.40.19/OllamaSetup.exe",
+    "verified_source_hash": true,
+    "original_file": "OllamaSetup-v0.40.19.exe"
+  }
+]
